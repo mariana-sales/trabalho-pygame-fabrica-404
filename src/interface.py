@@ -6,3 +6,7 @@ MENU_OPCOES = (
     ("fases", "FASES", "1", (295, 278, 210, 128)),
     ("loja", "LOJA", "3", (544, 278, 210, 128)),
 )
+
+LOJA_CARTOES = tuple((44 + coluna * 240, 162, 232, 288) for coluna in range(3))
+LOJA_ANTERIOR = (44, 458, 146, 34)
+LOJA_PROXIMA = (610, 458, 146, 34)

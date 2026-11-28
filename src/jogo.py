@@ -41,9 +41,10 @@ from src.funcoes import (
 from src.desenho import criar_fontes, desenhar_jogo
 from src.dados import carregar_recorde, salvar_recorde
 from src.loja import (INSPETORES, carregar_perfil, abrir_loja, comprar_ou_equipar,
-                      creditar_acerto, persistir_carteira)
+                      creditar_acerto, persistir_carteira, mudar_pagina_loja,
+                      INSPETORES_POR_PAGINA)
 from src.transporte import avancar_transporte, rect_produto, rect_produto_ativo
-from src.interface import MENU_OPCOES
+from src.interface import MENU_OPCOES, LOJA_CARTOES, LOJA_ANTERIOR, LOJA_PROXIMA
 
 
 def criar_zona():
@@ -125,6 +126,17 @@ def processar_eventos(estado, zona):
                     if pygame.Rect(rect).collidepoint(evento.pos):
                         ativar_opcao_menu(estado, indice)
                         break
+            elif estado["fase"] == FASE_LOJA:
+                if pygame.Rect(LOJA_ANTERIOR).collidepoint(evento.pos):
+                    mudar_pagina_loja(estado, -1)
+                elif pygame.Rect(LOJA_PROXIMA).collidepoint(evento.pos):
+                    mudar_pagina_loja(estado, 1)
+                else:
+                    inicio = estado.get("loja_selecao", 0) // INSPETORES_POR_PAGINA * INSPETORES_POR_PAGINA
+                    for coluna, rect in enumerate(LOJA_CARTOES):
+                        if inicio + coluna < len(INSPETORES) and pygame.Rect(rect).collidepoint(evento.pos):
+                            estado["loja_selecao"] = inicio + coluna
+                            break
         if evento.type == pygame.KEYDOWN:
             if estado["fase"] == FASE_LOJA:
                 if evento.key in (pygame.K_ESCAPE, pygame.K_m):
@@ -135,6 +147,10 @@ def processar_eventos(estado, zona):
                     estado["loja_selecao"] = (estado["loja_selecao"] + 1) % len(INSPETORES)
                 elif evento.key == pygame.K_RETURN:
                     comprar_ou_equipar(estado)
+                elif evento.key == pygame.K_PAGEUP:
+                    mudar_pagina_loja(estado, -1)
+                elif evento.key == pygame.K_PAGEDOWN:
+                    mudar_pagina_loja(estado, 1)
                 continue
             if evento.key == pygame.K_ESCAPE:
                 return False
