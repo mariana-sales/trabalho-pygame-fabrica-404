@@ -15,6 +15,7 @@ from src.funcoes import total_da_fase
 from src.config import FASE_LOJA, SPRITES_PRODUTOS
 from src.loja import INSPETORES, INSPETORES_POR_PAGINA
 from src.transporte import rect_produto_ativo
+from src.interface import MENU_OPCOES
 
 ARTES = Path(__file__).resolve().parents[1] / "assets" / "imagens"
 FUNDO = (13, 25, 36)
@@ -393,29 +394,61 @@ def desenhar_tela_fim(tela, fontes, estado):
            (112, 536), SUAVE)
 
 
+def _texto_central(tela, fonte, texto, centro, cor=TEXTO, largura=None):
+    imagem = fonte.render(str(texto), True, cor)
+    if largura and imagem.get_width() > largura:
+        escala = largura / imagem.get_width()
+        imagem = pygame.transform.scale(imagem, (largura, max(1, round(imagem.get_height() * escala))))
+    tela.blit(imagem, imagem.get_rect(center=centro))
+
+
+def _painel_industrial(tela, rect, selecionado=False):
+    """Moldura chanfrada, parafusos e faixas de segurança do modelo D."""
+    rect = pygame.Rect(rect)
+    x, y, w, h = rect
+    cantos = [(x+12,y), (x+w-12,y), (x+w,y+12), (x+w,y+h-12),
+              (x+w-12,y+h), (x+12,y+h), (x,y+h-12), (x,y+12)]
+    pygame.draw.polygon(tela, (10, 19, 27), cantos)
+    pygame.draw.polygon(tela, CIANO if selecionado else (98, 120, 130), cantos, 3)
+    pygame.draw.rect(tela, (17, 46, 58), rect.inflate(-18, -22), border_radius=8)
+    pygame.draw.rect(tela, (31, 103, 117), rect.inflate(-22, -26), 2, border_radius=7)
+    for px in (x+12, x+w-15):
+        for py in (y+12, y+h-15):
+            pygame.draw.rect(tela, (155, 171, 177), (px, py, 3, 3))
+    for dx in range(0, 48, 12):
+        pygame.draw.polygon(tela, AMARELO, [(x+w//2-24+dx,y+h-9),
+            (x+w//2-18+dx,y+h-9), (x+w//2-12+dx,y+h-15), (x+w//2-18+dx,y+h-15)])
+    pygame.draw.rect(tela, AMARELO if selecionado else CIANO, (x+w//2-25,y+5,50,4))
+
+
 def desenhar_menu(tela, fontes, estado):
-    """Tela inicial para escolher Fases ou Infinito."""
+    """Modelo D: telão, três terminais e indicadores entre os terminais."""
     desenhar_fundo(tela)
-    escurecer = pygame.Surface((800, 600), pygame.SRCALPHA)
-    escurecer.fill((4, 12, 20, 145))
-    tela.blit(escurecer, (0, 0))
-    _texto(tela, fontes["titulo"], "FÁBRICA 404", (235, 115), TEXTO)
-    _texto(tela, fontes["normal"], "CONTROLE DE QUALIDADE", (290, 153), CIANO)
-    _texto(tela, fontes["pequena"], "Escolha como quer jogar", (310, 224), SUAVE)
-
-    for rect, titulo, detalhe in [
-        ((230, 310, 340, 58), "1  ·  MODO FASES", "Avance por fases com mais produtos e menos tempo."),
-        ((230, 382, 340, 58), "2  ·  MODO INFINITO", "Continue até perder; a velocidade aumenta aos poucos."),
-        ((230, 454, 340, 58), "3  ·  LOJA DE INSPETORES", "Compre e equipe aparências com seu saldo."),
-    ]:
-        _cartao(tela, rect, 238)
-        _texto(tela, fontes["normal"], titulo, (rect[0]+16, rect[1]+7), CIANO)
-        _texto(tela, fontes["rotulo"], detalhe, (rect[0]+16, rect[1]+34), SUAVE)
-
-    saldo = estado.get("perfil", {}).get("saldo", 0)
-    _texto(tela, fontes["pequena"], f"RECORDE  {estado['recorde']}    ·    SALDO  {saldo}", (260, 530), AMARELO)
-    _texto(tela, fontes["rotulo"], "Clique em uma opção ou use 1, 2 e 3 · Esc: sair",
-           (236, 558), SUAVE)
+    # O fundo e o inspetor continuam visíveis no espaço entre os painéis.
+    _painel_industrial(tela, (120, 60, 560, 106), True)
+    _texto_central(tela, fontes["titulo"], "FÁBRICA 404", (400, 101))
+    _texto_central(tela, fontes["normal"], "CONTROLE DE QUALIDADE", (400, 132), CIANO)
+    for indice, (modo, titulo, tecla, rect) in enumerate(MENU_OPCOES):
+        x, y, w, h = rect
+        selecionado = indice == estado.get("menu_selecao", 1)
+        pygame.draw.rect(tela, (29, 43, 53), (x+w//2-10, y+h, 20, 25))
+        pygame.draw.rect(tela, (70, 93, 104), (x+w//2-32, y+h+21, 64, 5))
+        _painel_industrial(tela, rect, selecionado)
+        _texto_central(tela, fontes["titulo"], titulo, (x+w//2, y+49), CIANO if selecionado else TEXTO)
+        subtitulo = "SEM LIMITE" if modo == "infinito" else "PROGRESSÃO" if modo == "fases" else "INSPETORES"
+        _texto_central(tela, fontes["rotulo"], subtitulo, (x+w//2, y+78), SUAVE)
+        _texto_central(tela, fontes["rotulo"], f"TECLA {tecla}", (x+w//2, y+98), AMARELO)
+    for rect, rotulo, valor in [((204, 420, 156, 62), "RECORDE", estado["recorde"]),
+                                ((440, 420, 156, 62), "SALDO", estado.get("perfil", {}).get("saldo", 0))]:
+        _painel_industrial(tela, rect)
+        x, y, w, h = rect
+        _texto_central(tela, fontes["rotulo"], rotulo, (x+w//2, y+20), AMARELO)
+        _texto_central(tela, fontes["numero"], f"{valor:,}".replace(",", "."),
+                       (x+w//2, y+40), TEXTO, w-28)
+    desenhar_inspetor(tela, 1, estado.get("perfil", {}).get("equipado", "padrao"))
+    _cartao(tela, (0, 574, 800, 26), 245)
+    _texto_central(tela, fontes["pequena"],
+                   "Clique ou setas + Enter · 1: Fases · 2: Infinito · 3: Loja · Esc: sair", (400, 587), SUAVE)
 
 
 def desenhar_loja(tela, fontes, estado):

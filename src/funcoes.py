@@ -282,6 +282,7 @@ def criar_estado_menu(recorde):
     """Cria um estado novo na tela inicial sem iniciar uma partida."""
     estado = criar_estado(recorde)
     estado["fase"] = "menu"
+    estado["menu_selecao"] = 1
     return estado
 
 

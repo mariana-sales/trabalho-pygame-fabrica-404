@@ -43,6 +43,7 @@ from src.dados import carregar_recorde, salvar_recorde
 from src.loja import (INSPETORES, carregar_perfil, abrir_loja, comprar_ou_equipar,
                       creditar_acerto, persistir_carteira)
 from src.transporte import avancar_transporte, rect_produto, rect_produto_ativo
+from src.interface import MENU_OPCOES
 
 
 def criar_zona():
@@ -104,6 +105,15 @@ def finalizar_produto(estado, ativo, resultado):
         estado["fase"] = FASE_FIM
 
 
+def ativar_opcao_menu(estado, indice):
+    estado["menu_selecao"] = indice
+    modo = MENU_OPCOES[indice][0]
+    if modo == FASE_LOJA:
+        abrir_loja(estado)
+    else:
+        iniciar_modo(estado, modo)
+
+
 def processar_eventos(estado, zona):
     """Trata os eventos da janela e do teclado. Devolve False para fechar o jogo."""
     for evento in pygame.event.get():
@@ -111,12 +121,10 @@ def processar_eventos(estado, zona):
             return False
         if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
             if estado["fase"] == FASE_MENU:
-                if pygame.Rect(230, 310, 340, 58).collidepoint(evento.pos):
-                    iniciar_modo(estado, MODO_FASES)
-                elif pygame.Rect(230, 382, 340, 58).collidepoint(evento.pos):
-                    iniciar_modo(estado, MODO_INFINITO)
-                elif pygame.Rect(230, 454, 340, 58).collidepoint(evento.pos):
-                    abrir_loja(estado)
+                for indice, (_, _, _, rect) in enumerate(MENU_OPCOES):
+                    if pygame.Rect(rect).collidepoint(evento.pos):
+                        ativar_opcao_menu(estado, indice)
+                        break
         if evento.type == pygame.KEYDOWN:
             if estado["fase"] == FASE_LOJA:
                 if evento.key in (pygame.K_ESCAPE, pygame.K_m):
@@ -132,11 +140,17 @@ def processar_eventos(estado, zona):
                 return False
             if estado["fase"] == FASE_MENU:
                 if evento.key in (pygame.K_1, pygame.K_KP1):
-                    iniciar_modo(estado, MODO_FASES)
+                    ativar_opcao_menu(estado, 1)
                 elif evento.key in (pygame.K_2, pygame.K_KP2):
-                    iniciar_modo(estado, MODO_INFINITO)
+                    ativar_opcao_menu(estado, 0)
                 elif evento.key in (pygame.K_3, pygame.K_KP3, pygame.K_l):
-                    abrir_loja(estado)
+                    ativar_opcao_menu(estado, 2)
+                elif evento.key in (pygame.K_LEFT, pygame.K_UP):
+                    estado["menu_selecao"] = (estado.get("menu_selecao", 1) - 1) % len(MENU_OPCOES)
+                elif evento.key in (pygame.K_RIGHT, pygame.K_DOWN):
+                    estado["menu_selecao"] = (estado.get("menu_selecao", 1) + 1) % len(MENU_OPCOES)
+                elif evento.key == pygame.K_RETURN:
+                    ativar_opcao_menu(estado, estado.get("menu_selecao", 1))
                 continue
             if estado["fase"] == FASE_CONCLUIDA:
                 if evento.key == pygame.K_RETURN:
@@ -260,7 +274,7 @@ def executar_jogo():
                 break
             atualizar(estado, caminho, zona, delta_s)
             if estado["fase"] == FASE_MENU:
-                estado["controles"] = "1: Fases | 2: Infinito | 3: Loja | Esc: sair"
+                estado["controles"] = "Setas: escolher | Enter: abrir | 1: Fases | 2: Infinito | 3: Loja"
             elif estado["fase"] == FASE_LOJA:
                 estado["controles"] = "Setas: escolher | Enter: comprar/equipar | Esc ou M: voltar"
             elif estado["fase"] == FASE_CONCLUIDA:
