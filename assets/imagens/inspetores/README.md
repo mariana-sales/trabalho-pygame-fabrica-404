@@ -3,6 +3,16 @@
 Oito PNGs RGBA gerados com a ferramenta integrada `image_gen`, com fundo
 transparente. Os prompts completos estão em `prompts.json`.
 
+Os seis retratos da loja mostram os personagens apenas da cintura para cima,
+com enquadramento inspirado na página 2 do PDF e poses diferentes:
+
+- Helena: braços cruzados.
+- Caio: anotando na prancheta.
+- Lívia: uma mão na cintura, outra segurando a prancheta.
+- Bruno: sinal de positivo com a prancheta junto ao corpo.
+- Aurora: ajustando o capacete dourado.
+- GOAT: ajustando os óculos, com o outro braço apoiado junto ao peito.
+
 | ID persistido | Nome | Preço | Retrato da loja | Sprite da partida |
 |---|---|---:|---|---|
 | padrao | Helena | grátis | helena_frente.png | inspetor_a.png existente |
@@ -19,7 +29,7 @@ velocidade, prazo, pontuação ou dificuldade.
 ## Referências e identidade
 
 - Helena, Caio, Lívia e Bruno correspondem aos quatro modelos já existentes
-  no código: capacete amarelo, cabelo vermelho preso, prancheta, faixas
+  no código: capacete amarelo, cabelo vermelho preso, faixas
   amarelo-esverdeadas e as respectivas cores de uniforme.
 - Aurora usa a inspetora dourada da página 2 de
   `Fabrica_404_Decisoes_e_Melhorias.pdf`: cabelo castanho, capacete e roupa
@@ -40,8 +50,9 @@ velocidade, prazo, pontuação ou dificuldade.
 somente na loja e sprites de costas durante a partida. As imagens preservam
 proporção, transparência e alinhamento pela base, com `pygame.transform.scale`
 sem suavização. As margens transparentes são desconsideradas ao dimensionar.
-Os arquivos gerados permanecem na resolução nativa, cerca de 902 × 1743 px;
-a loja os encaixa em 184 × 184 px e a partida em 76 × 132 px.
+Os arquivos gerados permanecem na resolução nativa. A loja encaixa os bustos
+em 184 × 184 px, mostrando rosto e uniforme maiores; os sprites de costas
+continuam de corpo inteiro, encaixados em 76 × 132 px durante a partida.
 
 A loja mostra três personagens por página; a página acompanha a seleção pelas
 setas. Enter compra/equipa, Esc ou M volta. Os estados são DISPONÍVEL,
