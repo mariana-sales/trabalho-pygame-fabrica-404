@@ -4,7 +4,7 @@ from math import ceil
 from pathlib import Path
 
 import pygame
-from src.funcoes import texto_feedback, texto_derrota
+from src.funcoes import texto_feedback, texto_erro
 
 from src.config import (FAIXAS_X, Y_INSPETOR, DEFEITOS, LIMITE_ERROS,
                         FASE_FIM, FASE_FEEDBACK, FASE_JOGANDO, FASE_MENU,
@@ -15,7 +15,8 @@ from src.funcoes import total_da_fase
 from src.config import FASE_LOJA, SPRITES_PRODUTOS, TEMPO_CHEGADA, TEMPO_DECISAO
 from src.loja import INSPETORES, INSPETORES_POR_PAGINA
 from src.transporte import rect_produto_ativo
-from src.interface import MENU_OPCOES, LOJA_CARTOES, LOJA_ANTERIOR, LOJA_PROXIMA
+from src.interface import (MENU_OPCOES, LOJA_CARTOES, LOJA_ANTERIOR, LOJA_PROXIMA,
+                           HISTORICO_ANTERIOR, HISTORICO_PROXIMO)
 
 ARTES = Path(__file__).resolve().parents[1] / "assets" / "imagens"
 FUNDO = (13, 25, 36)
@@ -375,22 +376,27 @@ def desenhar_tela_fim(tela, fontes, estado):
     venceu = estado["desfecho"] == "vitoria"
     _texto(tela, fontes["titulo"], "VITÓRIA · TURNO CONCLUÍDO" if venceu else "DERROTA · LIMITE DE ERROS",
            (112, 94), VERDE if venceu else VERMELHO)
-    for y, nome, valor in [(142, "Pontuação final", estado["pontos"]),
-                            (169, "Erros cometidos", estado["erros"]),
-                            (196, "Recorde", estado["recorde"]),
-                            (223, "Recomendações erradas da IA", estado["ia_errou"]),
-                            (250, "Vezes que você corrigiu a IA", estado["ia_corrigida"])]:
-        _texto(tela, fontes["normal"], nome, (112, y))
-        texto = fontes["normal"].render(str(valor), True, CIANO)
-        tela.blit(texto, texto.get_rect(topright=(686, y)))
-    pygame.draw.line(tela, SUAVE, (112, 283), (686, 283))
-    if not venceu:
-        _texto(tela, fontes["normal"], "ERRO QUE ENCERROU A PARTIDA", (112, 296), AMARELO)
-        y = 328
-        for linha in texto_derrota(estado.get("derrota_detalhe")):
+    for x, nome, valor in [(204, "PONTUAÇÃO", estado["pontos"]),
+                           (400, "ERROS", estado["erros"]), (596, "RECORDE", estado["recorde"])]:
+        _texto_central(tela, fontes["rotulo"], nome, (x, 151), SUAVE)
+        _texto_central(tela, fontes["numero"], valor, (x, 178), CIANO, 160)
+    _texto(tela, fontes["pequena"], f"Recomendações erradas da IA: {estado['ia_errou']}", (112, 213))
+    _texto(tela, fontes["pequena"], f"Correções feitas pelo jogador: {estado['ia_corrigida']}", (112, 235))
+    pygame.draw.line(tela, SUAVE, (112, 264), (686, 264))
+    historico = estado.get("historico_erros", [])
+    pagina = max(0, min(len(historico) - 1, estado.get("historico_pagina", 0)))
+    _texto(tela, fontes["normal"], "HISTÓRICO DE TODOS OS ERROS", (112, 278), AMARELO)
+    if historico:
+        y = 310
+        for linha in texto_erro(historico[pagina]):
             y = _linhas(tela, fontes["pequena"], linha, 112, y, 574) + 4
-    _texto(tela, fontes["pequena"], "Supervisão humana faz a diferença.", (112, 508), SUAVE)
-    _texto(tela, fontes["pequena"], estado.get("controles", "Enter: nova partida | M: menu | Esc: sair"),
+    else:
+        _texto(tela, fontes["normal"], "Nenhum erro registrado nesta partida.", (112, 324), VERDE)
+    _botao_pagina(tela, fontes, HISTORICO_ANTERIOR, "ANTERIOR", -1, pagina > 0)
+    _botao_pagina(tela, fontes, HISTORICO_PROXIMO, "PRÓXIMO", 1, pagina < len(historico) - 1)
+    contador = f"Erro {pagina+1} de {len(historico)}" if historico else "Sem erros"
+    _texto_central(tela, fontes["pequena"], contador, (400, 497), TEXTO)
+    _texto(tela, fontes["rotulo"], "Setas/PgUp/PgDn ou roda do mouse: erros | Enter: reiniciar | M: menu | Esc: sair",
            (112, 536), SUAVE)
 
 

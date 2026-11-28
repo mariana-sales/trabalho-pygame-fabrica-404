@@ -38,6 +38,8 @@ from src.funcoes import (
     pode_decidir,
     avaliar_decisao,
     aplicar_resultado,
+    registrar_erro,
+    mudar_pagina_historico,
 )
 
 from src.desenho import criar_fontes, desenhar_jogo
@@ -46,7 +48,8 @@ from src.loja import (INSPETORES, carregar_perfil, abrir_loja, comprar_ou_equipa
                       creditar_acerto, persistir_carteira, mudar_pagina_loja,
                       INSPETORES_POR_PAGINA)
 from src.transporte import avancar_transporte, rect_produto, rect_produto_ativo
-from src.interface import MENU_OPCOES, LOJA_CARTOES, LOJA_ANTERIOR, LOJA_PROXIMA
+from src.interface import (MENU_OPCOES, LOJA_CARTOES, LOJA_ANTERIOR, LOJA_PROXIMA,
+                           HISTORICO_ANTERIOR, HISTORICO_PROXIMO)
 
 
 def criar_zona():
@@ -79,6 +82,10 @@ def finalizar_produto(estado, ativo, resultado):
     aplicar_resultado(estado, resultado)
     if resultado["jogador_acertou"]:
         creditar_acerto(estado, PONTOS_POR_ACERTO)
+    else:
+        # Este é o único ponto de registro: tanto a escolha quanto a expiração
+        # passam pela guarda acima e removem o produto ativo ao finalizar.
+        registrar_erro(estado, ativo, resultado)
     estado["resultado"] = resultado
     estado["produto_feedback"] = produto
     estado["feedback_mensagem"] = (
@@ -94,16 +101,8 @@ def finalizar_produto(estado, ativo, resultado):
     if estado["erros"] >= LIMITE_ERROS:
         # Congelar a falha terminal aqui impede outro evento ou prazo no mesmo
         # quadro de substituir o produto que realmente atingiu o limite.
-        estado["derrota_detalhe"] = {
-            "nome": produto["nome"],
-            "faixa": produto["faixa"],
-            "numero": ativo["indice"] + 1,
-            "defeitos": list(produto["defeitos"]),
-            "decisao": resultado["decisao"],
-            "resposta_correta": resultado["resposta_correta"],
-            "prazo": ("decisao" if ativo["chegou"] else "chegada")
-                     if resultado["decisao"] is None else None,
-        }
+        estado["derrota_detalhe"] = estado["historico_erros"][-1]
+        estado["historico_pagina"] = 0
         estado["desfecho"] = "derrota"
         estado["fase"] = FASE_FIM
 
@@ -139,6 +138,13 @@ def processar_eventos(estado, zona):
                         if inicio + coluna < len(INSPETORES) and pygame.Rect(rect).collidepoint(evento.pos):
                             estado["loja_selecao"] = inicio + coluna
                             break
+            elif estado["fase"] == FASE_FIM:
+                if pygame.Rect(HISTORICO_ANTERIOR).collidepoint(evento.pos):
+                    mudar_pagina_historico(estado, -1)
+                elif pygame.Rect(HISTORICO_PROXIMO).collidepoint(evento.pos):
+                    mudar_pagina_historico(estado, 1)
+        if evento.type == pygame.MOUSEWHEEL and estado["fase"] == FASE_FIM:
+            mudar_pagina_historico(estado, -evento.y)
         if evento.type == pygame.KEYDOWN:
             if estado["fase"] == FASE_LOJA:
                 if evento.key in (pygame.K_ESCAPE, pygame.K_m):
@@ -181,6 +187,10 @@ def processar_eventos(estado, zona):
                     iniciar_modo(estado, estado.get("modo", MODO_FASES))
                 elif evento.key == pygame.K_m:
                     estado["fase"] = FASE_MENU
+                elif evento.key in (pygame.K_LEFT, pygame.K_UP, pygame.K_PAGEUP):
+                    mudar_pagina_historico(estado, -1)
+                elif evento.key in (pygame.K_RIGHT, pygame.K_DOWN, pygame.K_PAGEDOWN):
+                    mudar_pagina_historico(estado, 1)
                 continue
             if estado["fase"] == FASE_JOGANDO:
                 if evento.key == pygame.K_LEFT:
@@ -299,7 +309,7 @@ def executar_jogo():
             elif estado["fase"] == FASE_CONCLUIDA:
                 estado["controles"] = "Enter: próxima fase | M: menu | Esc: sair"
             elif estado["fase"] == FASE_FIM:
-                estado["controles"] = "Enter: jogar novamente | M: menu | Esc: sair"
+                estado["controles"] = "Setas/PgUp/PgDn: erros | Enter: reiniciar | M: menu | Esc: sair"
             else:
                 estado["controles"] = "← → faixa | A: aprovar | R: rejeitar | Esc: sair"
             tela.fill(CINZA)
