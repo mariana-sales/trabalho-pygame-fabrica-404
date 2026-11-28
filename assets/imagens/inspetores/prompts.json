@@ -1,0 +1,42 @@
+{
+  "ferramenta": "image_gen integrada; fundo transparente",
+  "referencias": {
+    "base": "assets/imagens/fabrica404/inspetor_a.png",
+    "professor": "Pagina 2 do PDF Fabrica_404_Decisoes_e_Melhorias.pdf, imagem incorporada 7, mascara 8",
+    "dourada": "Pagina 2 do mesmo PDF, imagem incorporada 5, mascara 6"
+  },
+  "prompts": [
+    [
+      "helena_frente",
+      "Use case: stylized-concept. Asset type: transparent front-facing shop character sprite for the existing Pygame industrial pixel-art game Fábrica 404. Input image is a reference for the existing character's identity, equipment, palette and pixel-art style: red ponytail, yellow safety hardhat, navy blue coveralls, fluorescent yellow-green reflective bands, black work boots, clipboard, small gray tattoo on exposed forearm. Create the SAME female inspector HELENA viewed from the front, slight 3/4, full body including boots, carrying a clipboard. Match the compact chunky pixel-art proportions, hard black/navy outlines, limited stepped shading and crisp pixel clusters of the provided rear sprite; no smooth painted edges, no photorealism. Friendly attentive face. Centered isolated single figure, compact relaxed standing pose; entire helmet and boots visible with small empty margin. True transparent RGBA background. No text, no ground shadow, no framing, no scenery."
+    ],
+    [
+      "caio",
+      "Use case: style-transfer. Asset type: one full-body front-facing shop sprite for Fábrica 404 Pygame game. Supporting input 1 is the finished Helena sprite and establishes the EXACT rendering style, scale of pixels, full-body framing and proportions. Create one separate inspector, centered single full-body standing figure, helmet and boots entirely visible, clipboard, thick dark pixel outlines, crisp pixel clusters and stepped limited shading. Genuine transparent RGBA background, no scenery, text, watermark or ground shadow. Create CAIO, a male inspector with red hair tied in a long ponytail, light skin and attentive friendly face. Yellow safety helmet, PETROLEUM TEAL work coveralls with midtone RGB (35,94,100), fluorescent yellow-green safety bands on sleeves and lower legs, dark boots, belt, small gray tattoo on exposed forearm. Keep clothing construction, red ponytail and safety gear matching the existing reference; face slightly more square, male."
+    ],
+    [
+      "livia",
+      "Use case: style-transfer. Asset type: one full-body front-facing shop sprite for Fábrica 404 Pygame game. Supporting input 1 is the finished Helena sprite and establishes the EXACT rendering style, scale of pixels, full-body framing and proportions. Create one separate inspector, centered single full-body standing figure, helmet and boots entirely visible, clipboard, thick dark pixel outlines, crisp pixel clusters and stepped limited shading. Genuine transparent RGBA background, no scenery, text, watermark or ground shadow. Create LIVIA, a female inspector with red ponytail and light skin. Yellow safety helmet, VIOLET work coveralls with midtone RGB (91,57,121), fluorescent yellow-green safety bands on sleeves and lower legs, dark boots, belt, small gray tattoo on exposed forearm. Keep the existing red ponytail and safety gear, give her a subtly distinct friendly face."
+    ],
+    [
+      "bruno",
+      "Use case: style-transfer. Asset type: one full-body front-facing shop sprite for Fábrica 404 Pygame game. Supporting input 1 is the finished Helena sprite and establishes the EXACT rendering style, scale of pixels, full-body framing and proportions. Create one separate inspector, centered single full-body standing figure, helmet and boots entirely visible, clipboard, thick dark pixel outlines, crisp pixel clusters and stepped limited shading. Genuine transparent RGBA background, no scenery, text, watermark or ground shadow. Create BRUNO, a male inspector with red hair tied in a long ponytail, light skin and a calm slightly square face. Yellow safety helmet, STEEL GRAY work coveralls with midtone RGB (103,117,132), fluorescent yellow-green safety bands on sleeves and lower legs, dark boots, belt, small gray tattoo on exposed forearm. Keep clothing construction, red ponytail and safety gear matching reference."
+    ],
+    [
+      "goat_frente",
+      "Use case: style-transfer. Asset type: one full-body front-facing shop sprite for Fábrica 404 Pygame game. Supporting input 1 is the finished Helena sprite and establishes the EXACT rendering style, scale of pixels, full-body framing and proportions. Create one separate inspector, centered single full-body standing figure, helmet and boots entirely visible, clipboard, thick dark pixel outlines, crisp pixel clusters and stepped limited shading. Genuine transparent RGBA background, no scenery, text, watermark or ground shadow. Input 2 is the professor GOAT identity reference: preserve round BLACK glasses with AMBER tinted lenses, dark mustache, short dark hair, warm skin, cheerful smile, YELLOW hardhat with cyan detail, navy suit with CYAN bands and ID badge with cyan checkmark. Adapt the more detailed portrait to the SAME compact chunky pixel art as input 1; recognizable face, no realistic portrait rendering. Full body with navy trousers, cyan reflective ankle bands and black work boots. Arms crossed as in identity reference. Do not copy Helena's red hair or green bands."
+    ],
+    [
+      "aurora_frente",
+      "Use case: style-transfer. Asset type: one full-body front-facing shop sprite for Fábrica 404 Pygame game. Supporting input 1 is the finished Helena sprite and establishes the EXACT rendering style, scale of pixels, full-body framing and proportions. Create one separate inspector, centered single full-body standing figure, helmet and boots entirely visible, clipboard, thick dark pixel outlines, crisp pixel clusters and stepped limited shading. Genuine transparent RGBA background, no scenery, text, watermark or ground shadow. Input 2 is the golden female inspector AURORA identity reference: brown ponytail, warm skin, gold helmet, GOLD work uniform with bronze shadows, golden pockets, gold belt buckle and gold gloves. Preserve that appearance; extend to full body with golden trousers and dark bronze work boots. Arms crossed. Match compact chunky pixel-art proportions of input 1, without copying red hair or green bands."
+    ],
+    [
+      "aurora_costas",
+      "Use case: style-transfer. Asset type: full-body rear gameplay sprite for Fábrica 404. Input 1 is AURORA's definitive FRONT design: preserve her GOLD hardhat, brown ponytail, golden work coveralls, bronze shadows, gold gloves, belt, pocket details, brown boots. Input 2 is the existing gameplay sprite and establishes exact REAR camera, scale and pose. Turn AURORA fully away from camera to face the factory at top of screen: back of helmet, back of brown ponytail, back of torso and legs. Clipboard held at her right side as in input 2; arm on other side relaxed. No visible face, not a side view. Match input 2 compact pixel-art proportions and chunky stepped outlines, no smooth shading or photorealism. Single entire character helmet to boots, no cropping, isolated centered with tight empty margins. Transparent RGBA background, no scenery, no ground shadow, no text. Do not copy input 2 red hair or navy uniform; Aurora stays brown-haired and GOLD."
+    ],
+    [
+      "goat_costas",
+      "Use case: style-transfer. Asset type: full-body rear gameplay sprite for Fábrica 404. Input 1 is GOAT professor's definitive FRONT design: preserve short dark hair, black round glasses (arms visible at temples from behind), yellow hardhat with small cyan detail, NAVY BLUE work coveralls with CYAN reflective bands, dark belt and work boots. Input 2 is the existing gameplay sprite and establishes exact REAR camera, scale and pose. Turn GOAT fully away from camera to face the factory at top of screen: back of helmet, short dark hair at nape, back of torso and legs. Clipboard held at his right side like input 2; other arm relaxed. No visible face; mustache naturally not visible from the rear. No red ponytail. Match compact proportions and the same chunky pixel-art outlines and limited stepped shading as the references, no smooth painterly rendering. One entire isolated centered male figure helmet to boots, no cropping, tight empty margins, transparent RGBA background. No scenery, no text, no ground shadow. Do not copy input 2 female appearance or neon green bands; this is the professor with short dark hair and cyan bands."
+    ]
+  ]
+}

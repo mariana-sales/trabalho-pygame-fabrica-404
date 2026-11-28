@@ -13,7 +13,7 @@ from src.config import (FAIXAS_X, Y_INSPETOR, DEFEITOS, LIMITE_ERROS,
                         ALTURA_INSPETOR, Y_PASSAGEM_PORTA)
 from src.funcoes import total_da_fase
 from src.config import FASE_LOJA, SPRITES_PRODUTOS
-from src.loja import INSPETORES
+from src.loja import INSPETORES, INSPETORES_POR_PAGINA
 from src.transporte import rect_produto_ativo
 
 ARTES = Path(__file__).resolve().parents[1] / "assets" / "imagens"
@@ -235,11 +235,34 @@ def desenhar_cenario(tela, zona, portas=None, faixa_ativa=None, tempo_ms=0, em_m
 
 
 @lru_cache(maxsize=8)
+def _arte_inspetor(nome, tamanho):
+    """PNG com alfa, escala proporcional e pixels sem suavização."""
+    caminho = ARTES / "inspetores" / nome
+    try:
+        original = pygame.image.load(str(caminho))
+    except (OSError, pygame.error):
+        return None
+    if pygame.display.get_surface() is not None:
+        original = original.convert_alpha()
+    limites = original.get_bounding_rect(min_alpha=1)
+    if not limites.width or not limites.height:
+        return None
+    original = original.subsurface(limites)
+    escala = min(tamanho[0] / limites.width, tamanho[1] / limites.height)
+    return pygame.transform.scale(original, (max(1, round(limites.width * escala)),
+                                             max(1, round(limites.height * escala))))
+
+
+@lru_cache(maxsize=8)
 def _inspetor_pronto(aparencia="padrao"):
+    item = next((item for item in INSPETORES if item["id"] == aparencia), INSPETORES[0])
+    if item.get("costas"):
+        # Uma arte ausente não deve trocar GOAT silenciosamente pela inspetora.
+        return _arte_inspetor(item["costas"], (76, ALTURA_INSPETOR))
     original = _arte("inspetor_a.png", (76, ALTURA_INSPETOR))
     if original is None:
         return None
-    cor = next((item["cor"] for item in INSPETORES if item["id"] == aparencia), None)
+    cor = item["cor"]
     if cor is None:
         return original
     arte = original.copy()
@@ -402,26 +425,32 @@ def desenhar_loja(tela, fontes, estado):
     perfil = estado["perfil"]
     _texto(tela, fontes["normal"], f"Saldo: {perfil['saldo']} pontos", (48, 96), AMARELO)
     _texto(tela, fontes["pequena"], "Cada acerto rende 10 ao saldo. Aparências são apenas cosméticas.", (48, 127), SUAVE)
-    for i, item in enumerate(INSPETORES):
-        x = 44 + i * 180
-        rect = pygame.Rect(x, 171, 172, 252)
+    selecao = estado.get("loja_selecao", 0)
+    pagina = selecao // INSPETORES_POR_PAGINA
+    inicio = pagina * INSPETORES_POR_PAGINA
+    for coluna, item in enumerate(INSPETORES[inicio:inicio + INSPETORES_POR_PAGINA]):
+        x = 44 + coluna * 240
+        rect = pygame.Rect(x, 162, 232, 288)
         _cartao(tela, rect)
-        selecionado = i == estado.get("loja_selecao", 0)
+        selecionado = inicio + coluna == selecao
         pygame.draw.rect(tela, CIANO if selecionado else SUAVE, rect, 3 if selecionado else 1)
-        arte = _inspetor_pronto(item["id"])
+        arte = _arte_inspetor(item["retrato"], (184, 184))
         if arte is not None:
-            tela.blit(arte, arte.get_rect(midbottom=(x+86, 321)))
+            tela.blit(arte, arte.get_rect(midbottom=(x+116, 357)))
         else:
-            pygame.draw.rect(tela, item["cor"] or CIANO, (x+68, 235, 36, 64))
-            pygame.draw.rect(tela, AMARELO, (x+64, 221, 44, 14))
-        _texto(tela, fontes["normal"], item["nome"], (x+12, 333))
+            _texto(tela, fontes["pequena"], "Retrato indisponível", (x+16, 260), AMARELO)
+        _texto(tela, fontes["numero"], item["nome"], (x+16, 364))
         preco = f"Preço: {item['preco']} pontos" if item["preco"] else "Grátis"
-        _texto(tela, fontes["pequena"], preco, (x+12, 362), SUAVE)
+        _texto(tela, fontes["pequena"], preco, (x+16, 397), SUAVE)
         status = ("EQUIPADO" if perfil["equipado"] == item["id"] else
-                  "COMPRADO" if item["id"] in perfil["comprados"] else "BLOQUEADO")
-        _texto(tela, fontes["pequena"], status, (x+12, 390), VERDE if status != "BLOQUEADO" else AMARELO)
-    _linhas(tela, fontes["normal"], estado.get("loja_mensagem", ""), 48, 439, 704, CIANO)
-    _texto(tela, fontes["pequena"], estado.get("aviso_carteira", ""), (48, 492), AMARELO)
+                  "COMPRADO" if item["id"] in perfil["comprados"] else "DISPONÍVEL")
+        _texto(tela, fontes["pequena"], status, (x+16, 424), VERDE if status != "DISPONÍVEL" else AMARELO)
+    paginas = ceil(len(INSPETORES) / INSPETORES_POR_PAGINA)
+    _texto(tela, fontes["pequena"],
+           f"Página {pagina + 1}/{paginas} · Inspetor {selecao + 1}/{len(INSPETORES)} · Continue pelas setas para ver todos",
+           (48, 460), SUAVE)
+    _linhas(tela, fontes["pequena"], estado.get("loja_mensagem", ""), 48, 487, 704, CIANO)
+    _texto(tela, fontes["pequena"], estado.get("aviso_carteira", ""), (48, 510), AMARELO)
     _texto(tela, fontes["pequena"], "Setas: escolher | Enter: comprar/equipar | Esc ou M: voltar ao menu",
            (48, 530), SUAVE)
 

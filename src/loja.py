@@ -6,11 +6,22 @@ import tempfile
 
 
 INSPETORES = (
-    {"id": "padrao", "nome": "Original", "preco": 0, "cor": None},
-    {"id": "petroleo", "nome": "Petróleo", "preco": 100, "cor": (35, 94, 100)},
-    {"id": "violeta", "nome": "Violeta", "preco": 200, "cor": (91, 57, 121)},
-    {"id": "aco", "nome": "Aço", "preco": 300, "cor": (103, 117, 132)},
+    {"id": "padrao", "nome": "Helena", "preco": 0, "cor": None,
+     "retrato": "helena_frente.png"},
+    {"id": "petroleo", "nome": "Caio", "preco": 100, "cor": (35, 94, 100),
+     "retrato": "caio_frente.png"},
+    {"id": "violeta", "nome": "Lívia", "preco": 200, "cor": (91, 57, 121),
+     "retrato": "livia_frente.png"},
+    {"id": "aco", "nome": "Bruno", "preco": 300, "cor": (103, 117, 132),
+     "retrato": "bruno_frente.png"},
+    {"id": "dourada", "nome": "Aurora", "preco": 400, "cor": None,
+     "retrato": "aurora_frente.png", "costas": "aurora_costas.png"},
+    {"id": "goat", "nome": "GOAT", "preco": 500, "cor": None,
+     "retrato": "goat_frente.png", "costas": "goat_costas.png"},
 )
+
+# Os IDs antigos continuam iguais para preservar compras e equipamento salvos.
+INSPETORES_POR_PAGINA = 3
 
 
 def perfil_novo():

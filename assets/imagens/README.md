@@ -5,6 +5,9 @@ Pasta destinada a sprites, fundos, icones e outros elementos visuais.
 ## Conteudo atual
 
 - `spritesheet.bmp`: spritesheet base do template.
+- `inspetores/`: retratos frontais de Helena, Caio, Lívia, Bruno, Aurora e
+  GOAT para a loja; Aurora e GOAT também têm sprites próprios de costas.
+  Consulte `inspetores/README.md` para correspondência, referências e geração.
 
 ## Recomendações
 
