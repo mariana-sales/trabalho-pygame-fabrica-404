@@ -12,7 +12,7 @@ from src.config import (FAIXAS_X, Y_INSPETOR, DEFEITOS, LIMITE_ERROS,
                         Y_BASE_PORTAS, Y_FIM_ESTEIRA, Y_INICIO_ESTEIRA,
                         ALTURA_INSPETOR, Y_PASSAGEM_PORTA)
 from src.funcoes import total_da_fase
-from src.config import FASE_LOJA, SPRITES_PRODUTOS
+from src.config import FASE_LOJA, SPRITES_PRODUTOS, TEMPO_CHEGADA, TEMPO_DECISAO
 from src.loja import INSPETORES, INSPETORES_POR_PAGINA
 from src.transporte import rect_produto_ativo
 from src.interface import MENU_OPCOES, LOJA_CARTOES, LOJA_ANTERIOR, LOJA_PROXIMA
@@ -561,7 +561,9 @@ def _desenhar_quadro(tela, interface, fontes, estado, zona, rect_produto, tempo_
     for produto, rect in renderizaveis:
         ativo = next(item for item in ativos if item["produto"] is produto)
         prazo = ativo["tempo_decisao"] if ativo["chegou"] else ativo["tempo_chegada"]
-        limite = estado.get("tempo_decisao_base", 4.0) if ativo["chegou"] else 2.0
+        # Usa o prazo atribuído ao produto, mesmo se o nível já tiver subido.
+        limite = (ativo.get("limite_decisao", TEMPO_DECISAO) if ativo["chegou"]
+                  else ativo.get("limite_chegada", TEMPO_CHEGADA))
         largura_barra = max(18, rect.width)
         x_barra = rect.centerx-largura_barra//2
         y_barra = rect.top-8

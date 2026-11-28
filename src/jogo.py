@@ -21,6 +21,8 @@ from src.config import (
     FASE_MENU,
     FASE_CONCLUIDA,
     DURACAO_MENSAGEM_RESULTADO,
+    INTERVALO_DIFICULDADE_INFINITO_MIN,
+    INTERVALO_DIFICULDADE_INFINITO_MAX,
     ZONA_Y,
     ZONA_ALTURA,
 )
@@ -251,7 +253,8 @@ def atualizar(estado, recorde_caminho, zona, delta_s=1 / FPS):
             tempo, velocidade = parametros_dificuldade(estado["nivel_dificuldade"])
             estado["tempo_decisao_base"] = tempo
             estado["multiplicador_velocidade"] = velocidade
-            estado["proximo_aumento"] = random.randint(5, 8)
+            estado["proximo_aumento"] += random.randint(INTERVALO_DIFICULDADE_INFINITO_MIN,
+                                                        INTERVALO_DIFICULDADE_INFINITO_MAX)
         if (estado["proximo_produto"] >= len(estado["produtos"])
                 and not estado.get("produto_infinito_enfileirado")):
             estado["produtos"].append(gerar_produto_infinito())

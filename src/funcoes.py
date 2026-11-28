@@ -22,7 +22,8 @@ from src.config import (
     MODO_FASES, MODO_INFINITO, TEMPO_DECISAO_MINIMO,
     REDUCAO_TEMPO_POR_DIFICULDADE, ACRESCIMO_VELOCIDADE_POR_DIFICULDADE,
     INTERVALO_DIFICULDADE_INFINITO_MIN, INTERVALO_DIFICULDADE_INFINITO_MAX,
-    INTERVALO_CHEGADA_PRODUTOS,
+    INTERVALO_CHEGADA_PRODUTOS, INTERVALO_CHEGADA_MINIMO,
+    REDUCAO_INTERVALO_POR_DIFICULDADE,
 )
 
 def calcular_pontos(pontos_atual, pontos_ganhos):
@@ -113,6 +114,13 @@ def parametros_dificuldade(nivel):
     return tempo, velocidade
 
 
+def intervalo_entre_produtos(nivel):
+    """Acelera as chegadas gradualmente, com o mesmo ritmo nos dois modos."""
+    nivel = max(0, int(nivel))
+    return max(INTERVALO_CHEGADA_MINIMO,
+               INTERVALO_CHEGADA_PRODUTOS - nivel * REDUCAO_INTERVALO_POR_DIFICULDADE)
+
+
 def gerar_produto_infinito():
     """Gera um item independente para continuar uma partida infinita."""
     defeitos = sortear_defeitos() if random.random() < 0.5 else []
@@ -137,6 +145,8 @@ def _criar_produto_ativo(produto, indice, tempo_decisao):
         "chegou": False,
         "tempo_chegada": TEMPO_CHEGADA,
         "tempo_decisao": tempo_decisao,
+        "limite_chegada": TEMPO_CHEGADA,
+        "limite_decisao": tempo_decisao,
     }
 
 
@@ -172,7 +182,7 @@ def liberar_proximo_produto(estado, tempo_decisao=None):
             and estado["proximo_produto"] >= len(estado["produtos"])):
         estado["produto_infinito_enfileirado"] = False
     estado["indice"] = indice
-    estado["tempo_ate_proximo_produto"] = INTERVALO_CHEGADA_PRODUTOS
+    estado["tempo_ate_proximo_produto"] = intervalo_entre_produtos(estado.get("nivel_dificuldade", 0))
     return True
 
 

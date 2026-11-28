@@ -21,8 +21,8 @@ QTD_DEFEITUOSOS = 5
 QTD_ERROS_IA = 4
 LIMITE_ERROS = 3
 PONTOS_POR_ACERTO = 10
-TEMPO_CHEGADA = 2.0 
-TEMPO_DECISAO = 4.0   
+TEMPO_CHEGADA = 3.5  # segundos para alcançar a faixa após o produto entrar na zona
+TEMPO_DECISAO = 6.0  # segundos para decidir a partir da chegada do inspetor
 
 FASE_JOGANDO = "jogando"
 FASE_FEEDBACK = "feedback"
@@ -35,11 +35,14 @@ MODO_FASES = "fases"
 MODO_INFINITO = "infinito"
 
 # Progressão: 10, 15, 15, 20, 20... e dificuldade maior nas fases 3, 5, 7...
-TEMPO_DECISAO_MINIMO = 1.6
-REDUCAO_TEMPO_POR_DIFICULDADE = 0.35
-ACRESCIMO_VELOCIDADE_POR_DIFICULDADE = 0.18
-INTERVALO_DIFICULDADE_INFINITO_MIN = 5
-INTERVALO_DIFICULDADE_INFINITO_MAX = 8
+TEMPO_DECISAO_MINIMO = 2.4
+REDUCAO_TEMPO_POR_DIFICULDADE = 0.30
+ACRESCIMO_VELOCIDADE_POR_DIFICULDADE = 0.10
+INTERVALO_DIFICULDADE_INFINITO_MIN = 8
+INTERVALO_DIFICULDADE_INFINITO_MAX = 12
+INTERVALO_CHEGADA_PRODUTOS = 3.0
+INTERVALO_CHEGADA_MINIMO = 1.5
+REDUCAO_INTERVALO_POR_DIFICULDADE = 0.12
 
 # Fonte única para geração e desenho: cada tipo possui uma arte distinta.
 SPRITES_PRODUTOS = {
@@ -74,7 +77,6 @@ Y_INSPETOR = 568
 ALTURA_INSPETOR = 132
 VELOCIDADE_ESTEIRA = 1.7        # pixels por quadro
 DURACAO_FEEDBACK = 120          # quadros (2 s a 60 FPS)
-INTERVALO_CHEGADA_PRODUTOS = 1.8  # segundos entre produtos liberados nas esteiras
 DURACAO_MENSAGEM_RESULTADO = 1.2  # feedback visual sem pausar os outros produtos
 
 # Novas cores (Kauan define; estes são valores de partida)
