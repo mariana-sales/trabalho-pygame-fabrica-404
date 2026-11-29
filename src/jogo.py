@@ -21,6 +21,8 @@ from src.config import (
     FASE_MENU,
     FASE_CONCLUIDA,
     DURACAO_MENSAGEM_RESULTADO,
+    INTERVALO_DIFICULDADE_INFINITO_MIN,
+    INTERVALO_DIFICULDADE_INFINITO_MAX,
     ZONA_Y,
     ZONA_ALTURA,
 )
@@ -36,13 +38,18 @@ from src.funcoes import (
     pode_decidir,
     avaliar_decisao,
     aplicar_resultado,
+    registrar_erro,
+    mudar_pagina_historico,
 )
 
 from src.desenho import criar_fontes, desenhar_jogo
 from src.dados import carregar_recorde, salvar_recorde
 from src.loja import (INSPETORES, carregar_perfil, abrir_loja, comprar_ou_equipar,
-                      creditar_acerto, persistir_carteira)
+                      creditar_acerto, persistir_carteira, mudar_pagina_loja,
+                      INSPETORES_POR_PAGINA)
 from src.transporte import avancar_transporte, rect_produto, rect_produto_ativo
+from src.interface import (MENU_OPCOES, LOJA_CARTOES, LOJA_ANTERIOR, LOJA_PROXIMA,
+                           HISTORICO_ANTERIOR, HISTORICO_PROXIMO)
 
 
 def criar_zona():
@@ -75,6 +82,10 @@ def finalizar_produto(estado, ativo, resultado):
     aplicar_resultado(estado, resultado)
     if resultado["jogador_acertou"]:
         creditar_acerto(estado, PONTOS_POR_ACERTO)
+    else:
+        # Este é o único ponto de registro: tanto a escolha quanto a expiração
+        # passam pela guarda acima e removem o produto ativo ao finalizar.
+        registrar_erro(estado, ativo, resultado)
     estado["resultado"] = resultado
     estado["produto_feedback"] = produto
     estado["feedback_mensagem"] = (
@@ -90,18 +101,19 @@ def finalizar_produto(estado, ativo, resultado):
     if estado["erros"] >= LIMITE_ERROS:
         # Congelar a falha terminal aqui impede outro evento ou prazo no mesmo
         # quadro de substituir o produto que realmente atingiu o limite.
-        estado["derrota_detalhe"] = {
-            "nome": produto["nome"],
-            "faixa": produto["faixa"],
-            "numero": ativo["indice"] + 1,
-            "defeitos": list(produto["defeitos"]),
-            "decisao": resultado["decisao"],
-            "resposta_correta": resultado["resposta_correta"],
-            "prazo": ("decisao" if ativo["chegou"] else "chegada")
-                     if resultado["decisao"] is None else None,
-        }
+        estado["derrota_detalhe"] = estado["historico_erros"][-1]
+        estado["historico_pagina"] = 0
         estado["desfecho"] = "derrota"
         estado["fase"] = FASE_FIM
+
+
+def ativar_opcao_menu(estado, indice):
+    estado["menu_selecao"] = indice
+    modo = MENU_OPCOES[indice][0]
+    if modo == FASE_LOJA:
+        abrir_loja(estado)
+    else:
+        iniciar_modo(estado, modo)
 
 
 def processar_eventos(estado, zona):
@@ -111,12 +123,28 @@ def processar_eventos(estado, zona):
             return False
         if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
             if estado["fase"] == FASE_MENU:
-                if pygame.Rect(230, 310, 340, 58).collidepoint(evento.pos):
-                    iniciar_modo(estado, MODO_FASES)
-                elif pygame.Rect(230, 382, 340, 58).collidepoint(evento.pos):
-                    iniciar_modo(estado, MODO_INFINITO)
-                elif pygame.Rect(230, 454, 340, 58).collidepoint(evento.pos):
-                    abrir_loja(estado)
+                for indice, (_, _, _, rect) in enumerate(MENU_OPCOES):
+                    if pygame.Rect(rect).collidepoint(evento.pos):
+                        ativar_opcao_menu(estado, indice)
+                        break
+            elif estado["fase"] == FASE_LOJA:
+                if pygame.Rect(LOJA_ANTERIOR).collidepoint(evento.pos):
+                    mudar_pagina_loja(estado, -1)
+                elif pygame.Rect(LOJA_PROXIMA).collidepoint(evento.pos):
+                    mudar_pagina_loja(estado, 1)
+                else:
+                    inicio = estado.get("loja_selecao", 0) // INSPETORES_POR_PAGINA * INSPETORES_POR_PAGINA
+                    for coluna, rect in enumerate(LOJA_CARTOES):
+                        if inicio + coluna < len(INSPETORES) and pygame.Rect(rect).collidepoint(evento.pos):
+                            estado["loja_selecao"] = inicio + coluna
+                            break
+            elif estado["fase"] == FASE_FIM:
+                if pygame.Rect(HISTORICO_ANTERIOR).collidepoint(evento.pos):
+                    mudar_pagina_historico(estado, -1)
+                elif pygame.Rect(HISTORICO_PROXIMO).collidepoint(evento.pos):
+                    mudar_pagina_historico(estado, 1)
+        if evento.type == pygame.MOUSEWHEEL and estado["fase"] == FASE_FIM:
+            mudar_pagina_historico(estado, -evento.y)
         if evento.type == pygame.KEYDOWN:
             if estado["fase"] == FASE_LOJA:
                 if evento.key in (pygame.K_ESCAPE, pygame.K_m):
@@ -127,16 +155,26 @@ def processar_eventos(estado, zona):
                     estado["loja_selecao"] = (estado["loja_selecao"] + 1) % len(INSPETORES)
                 elif evento.key == pygame.K_RETURN:
                     comprar_ou_equipar(estado)
+                elif evento.key == pygame.K_PAGEUP:
+                    mudar_pagina_loja(estado, -1)
+                elif evento.key == pygame.K_PAGEDOWN:
+                    mudar_pagina_loja(estado, 1)
                 continue
             if evento.key == pygame.K_ESCAPE:
                 return False
             if estado["fase"] == FASE_MENU:
                 if evento.key in (pygame.K_1, pygame.K_KP1):
-                    iniciar_modo(estado, MODO_FASES)
+                    ativar_opcao_menu(estado, 1)
                 elif evento.key in (pygame.K_2, pygame.K_KP2):
-                    iniciar_modo(estado, MODO_INFINITO)
+                    ativar_opcao_menu(estado, 0)
                 elif evento.key in (pygame.K_3, pygame.K_KP3, pygame.K_l):
-                    abrir_loja(estado)
+                    ativar_opcao_menu(estado, 2)
+                elif evento.key in (pygame.K_LEFT, pygame.K_UP):
+                    estado["menu_selecao"] = (estado.get("menu_selecao", 1) - 1) % len(MENU_OPCOES)
+                elif evento.key in (pygame.K_RIGHT, pygame.K_DOWN):
+                    estado["menu_selecao"] = (estado.get("menu_selecao", 1) + 1) % len(MENU_OPCOES)
+                elif evento.key == pygame.K_RETURN:
+                    ativar_opcao_menu(estado, estado.get("menu_selecao", 1))
                 continue
             if estado["fase"] == FASE_CONCLUIDA:
                 if evento.key == pygame.K_RETURN:
@@ -149,6 +187,10 @@ def processar_eventos(estado, zona):
                     iniciar_modo(estado, estado.get("modo", MODO_FASES))
                 elif evento.key == pygame.K_m:
                     estado["fase"] = FASE_MENU
+                elif evento.key in (pygame.K_LEFT, pygame.K_UP, pygame.K_PAGEUP):
+                    mudar_pagina_historico(estado, -1)
+                elif evento.key in (pygame.K_RIGHT, pygame.K_DOWN, pygame.K_PAGEDOWN):
+                    mudar_pagina_historico(estado, 1)
                 continue
             if estado["fase"] == FASE_JOGANDO:
                 if evento.key == pygame.K_LEFT:
@@ -221,7 +263,8 @@ def atualizar(estado, recorde_caminho, zona, delta_s=1 / FPS):
             tempo, velocidade = parametros_dificuldade(estado["nivel_dificuldade"])
             estado["tempo_decisao_base"] = tempo
             estado["multiplicador_velocidade"] = velocidade
-            estado["proximo_aumento"] = random.randint(5, 8)
+            estado["proximo_aumento"] += random.randint(INTERVALO_DIFICULDADE_INFINITO_MIN,
+                                                        INTERVALO_DIFICULDADE_INFINITO_MAX)
         if (estado["proximo_produto"] >= len(estado["produtos"])
                 and not estado.get("produto_infinito_enfileirado")):
             estado["produtos"].append(gerar_produto_infinito())
@@ -260,13 +303,13 @@ def executar_jogo():
                 break
             atualizar(estado, caminho, zona, delta_s)
             if estado["fase"] == FASE_MENU:
-                estado["controles"] = "1: Fases | 2: Infinito | 3: Loja | Esc: sair"
+                estado["controles"] = "Setas: escolher | Enter: abrir | 1: Fases | 2: Infinito | 3: Loja"
             elif estado["fase"] == FASE_LOJA:
                 estado["controles"] = "Setas: escolher | Enter: comprar/equipar | Esc ou M: voltar"
             elif estado["fase"] == FASE_CONCLUIDA:
                 estado["controles"] = "Enter: próxima fase | M: menu | Esc: sair"
             elif estado["fase"] == FASE_FIM:
-                estado["controles"] = "Enter: jogar novamente | M: menu | Esc: sair"
+                estado["controles"] = "Setas/PgUp/PgDn: erros | Enter: reiniciar | M: menu | Esc: sair"
             else:
                 estado["controles"] = "← → faixa | A: aprovar | R: rejeitar | Esc: sair"
             tela.fill(CINZA)

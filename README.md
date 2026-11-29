@@ -32,17 +32,24 @@ O jogador precisa acompanhar as três faixas, mover o inspetor até a faixa de c
 ## Loja de inspetores
 
 No menu, use `3`, `L` ou clique em **Loja de inspetores**. Navegue com as
-setas e pressione `Enter` para comprar e equipar, ou equipar um item já comprado.
-`Esc` ou `M` volta ao menu. A loja mostra preço, saldo e os estados bloqueado,
-comprado e equipado. O Original é gratuito; Petróleo custa 100, Violeta 200
-e Aço 300 pontos. As variações só trocam a paleta do uniforme, preservando
-cabelo vermelho, capacete, faixas de segurança e silhueta; não dão vantagens.
+setas ou clique no cartão e pressione `Enter` para comprar e equipar, ou
+equipar um item já comprado. Os botões **ANTERIOR/PRÓXIMA**, com setas visíveis,
+e `PgUp/PgDn` trocam de página. `Esc` ou `M` volta ao menu.
+
+São nove modelos em três páginas, ordenados por preço: **Helena grátis,
+Caio 180, Lívia 450, Bruno 850, Davi 1.350, Yasmin 2.200, Rafael 3.200,
+Aurora (dourada) 5.000 e GOAT 10.000 pontos**. A loja mostra nome, preço,
+saldo e situação: disponível, comprado ou equipado. Os retratos são bustos
+com poses diferentes; durante a partida são usados sprites de costas.
+As skins são cosméticas. Compras anteriores continuam válidas após a mudança
+de preços, sem cobrança adicional. Artes e referências:
+[catálogo de inspetores](assets/imagens/inspetores/README.md).
 
 Cada acerto credita 10 pontos ao **saldo de compras**, salvo imediatamente e
 acumulado entre partidas. Comprar não reduz a pontuação da partida nem o recorde.
 O arquivo `data/inspetores.json` guarda saldo, compras e aparência equipada;
 reiniciar a partida ou o aplicativo mantém a seleção. Arquivo ausente ou inválido
-inicia com saldo zero e o Original disponível. Se a gravação falhar, o jogo avisa:
+inicia com saldo zero e Helena disponível. Se a gravação falhar, o jogo avisa:
 ganhos ficam em memória e compras não são confirmadas até poder salvar.
 
 ## Objetivo do jogador
@@ -51,27 +58,30 @@ Conferir as características de cada produto em vez de seguir cegamente a recome
 
 ## Regras do jogo
 
-- Produtos chegam em intervalos regulares e podem ocupar as três faixas simultaneamente; cada faixa tem no máximo um produto ativo para manter os objetos legíveis.
+- Produtos chegam inicialmente a cada 3 segundos e podem ocupar as três faixas simultaneamente; cada faixa tem no máximo um produto ativo. O intervalo diminui gradualmente até 1,5 segundo.
 - O inspetor inspeciona o produto da faixa em que está. O painel mostra as características, a recomendação da IA e o prazo do produto na zona; barras sobre os produtos indicam o tempo restante.
 - A IA recomenda aprovar ou rejeitar cada produto e pode errar. Na primeira fase, são 10 produtos, 5 defeituosos e 4 recomendações incorretas.
 - O jogador move o inspetor até a faixa do produto e pode decidir assim que ele colide com a zona de inspeção. Nesse ponto ele já atravessou completamente a porta. Os prazos continuam correndo nas outras faixas enquanto o jogador decide.
 - Se o produto tiver qualquer defeito, a resposta correta é rejeitar; sem defeitos, é aprovar. Cada acerto vale +10 pontos; cada erro aumenta em 1 o contador de erros.
 - Quando uma inspeção termina, o produto sai do jogo e uma mensagem breve informa o resultado; o transporte e os prazos dos outros produtos não são interrompidos.
-- Na derrota, o jogo explica a falha que atingiu o limite de erros (detalhes abaixo).
+- No início, cada produto na zona dá até 3,5 segundos para chegar à faixa e 6 segundos para decidir após a chegada do inspetor. O prazo de decisão diminui gradualmente até 2,4 segundos. [Parâmetros e valores anteriores](docs/balanceamento.md).
+- Na tela final, o jogo explica todos os erros da partida (detalhes abaixo).
 
-## Motivo da derrota
+## Histórico de erros
 
-A tela final conserva pontos, recorde, erros e estatísticas da IA e identifica
-o produto e a faixa da **falha que causou o terceiro erro**. Uma decisão errada
-mostra a escolha feita, a resposta correta e os defeitos (ou a ausência deles).
-Uma expiração informa se faltou chegar à faixa ou decidir depois da chegada.
-O prazo de decisão continua correndo mesmo se o inspetor sair dessa faixa.
+A tela final conserva pontos, recorde, erros e estatísticas da IA. Apresenta
+**todos os erros em ordem, um por página**, com fase, produto, faixa, tipo do
+erro, decisão tomada, decisão correta, defeitos (ou ausência deles) e
+recomendação da IA. Expirações distinguem chegar à faixa e decidir após chegar.
 
-O registro é copiado no momento da falha e o jogo encerra imediatamente: outros
-produtos ou eventos no mesmo quadro não substituem a causa pela seleção da tela.
-Se vários prazos expirarem juntos, eles são processados na ordem dos produtos
-ativos, até a falha que atinge o limite. O texto usa quebra de linha em um painel
-separado das estatísticas. `Enter` reinicia e `M` volta ao menu.
+Cada registro copia os dados do produto finalizado uma única vez. O histórico
+é preservado entre fases da mesma sessão e zerado ao começar uma nova partida.
+Se vários prazos expirarem no mesmo quadro, são processados na ordem dos
+produtos ativos, até atingir o limite de erros.
+
+Use os botões **ANTERIOR/PRÓXIMO**, setas, `PgUp/PgDn` ou roda do mouse.
+`Enter` reinicia e `M` volta ao menu. O prazo de decisão continua correndo
+mesmo se o inspetor sair da faixa.
 
 ## Catálogo de produtos
 
@@ -90,16 +100,19 @@ visível e a partida continua; ele não indica defeito.
 
 ## Controles
 
-- Na tela inicial, `1` ou clique: modo Fases; `2` ou clique: modo Infinito; `3`/`L` ou clique: loja.
+- Na tela inicial: setas escolhem e `Enter` abre. Atalhos: `1` Fases, `2` Infinito, `3`/`L` loja. Os três painéis também aceitam clique.
+- Modelo D: Infinito à esquerda, Fases no centro, Loja à direita; recorde e saldo nos painéis menores entre eles.
+- Loja: clique/setas selecionam; `PgUp/PgDn` ou botões trocam de página; `Enter` compra/equipa; `Esc`/`M` volta.
 - Setas esquerda e direita: mudar de faixa
 - A: aprovar o produto
 - R: rejeitar o produto
 - ESC: sair do jogo
 - Enter na tela final: jogar novamente no mesmo modo.
+- Setas, `PgUp/PgDn`, roda do mouse ou botões na tela final: navegar pelos erros.
 - Enter entre fases: iniciar a próxima fase.
 - M: voltar ao menu.
 
-O feedback de cada inspeção é breve e não bloqueia as setas, as decisões ou o movimento dos produtos. Os controles ficam bloqueados apenas nas telas de menu e resultado final.
+O feedback de cada inspeção é breve e não bloqueia as decisões ou o movimento dos produtos. Nos menus e resultados, as setas navegam pela interface.
 O recorde é salvo ao terminar a partida, apenas se superar o valor anterior.
 ## Como executar o projeto
 
@@ -153,10 +166,12 @@ transporte a 30/60/144 FPS, portas, plataforma estática, decisões, vitória,
 derrota, reinício com Enter, persistência do recorde e ciclo completo pelo loop
 com eventos de teclado e SDL sem janela. Quadros do percurso real
 conferidos visualmente em 800 × 600; testes de desenho cobrem outras resoluções.
-As mudanças da loja, da explicação de derrota e do catálogo receberam apenas
-verificações estáticas: compilação sintática, `git diff --check` e conferência do
-catálogo/arquivos PNG. Não foram criados, alterados ou executados testes nesta
-etapa; testes automatizados e validação jogando ficam para execução pelo autor.
+As mudanças do menu industrial, da loja, do balanceamento e do histórico
+receberam verificações estáticas de sintaxe, `git diff --check`, revisão dos
+fluxos e conferência do catálogo/arquivos PNG. Prévias com dados fictícios foram
+renderizadas e inspecionadas em 800 × 600. Não foram criados, alterados ou
+executados testes automatizados nesta etapa; a validação jogando fica para o autor.
+Veja a [entrega e conferência manual](docs/integracao-prompt.md).
 
 Artes: `assets/imagens/fabrica404/` contém o pacote fornecido pelo usuário
 (portas B, zonas B e inspetor A) e o fundo derivado da referência aprovada.

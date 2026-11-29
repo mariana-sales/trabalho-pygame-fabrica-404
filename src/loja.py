@@ -5,12 +5,29 @@ from pathlib import Path
 import tempfile
 
 
-INSPETORES = (
-    {"id": "padrao", "nome": "Original", "preco": 0, "cor": None},
-    {"id": "petroleo", "nome": "Petróleo", "preco": 100, "cor": (35, 94, 100)},
-    {"id": "violeta", "nome": "Violeta", "preco": 200, "cor": (91, 57, 121)},
-    {"id": "aco", "nome": "Aço", "preco": 300, "cor": (103, 117, 132)},
-)
+INSPETORES = tuple(sorted((
+    {"id": "padrao", "nome": "Helena", "preco": 0, "cor": None,
+     "retrato": "helena_frente.png"},
+    {"id": "petroleo", "nome": "Caio", "preco": 180, "cor": (35, 94, 100),
+     "retrato": "caio_frente.png"},
+    {"id": "violeta", "nome": "Lívia", "preco": 450, "cor": (91, 57, 121),
+     "retrato": "livia_frente.png"},
+    {"id": "aco", "nome": "Bruno", "preco": 850, "cor": (103, 117, 132),
+     "retrato": "bruno_frente.png"},
+    {"id": "davi", "nome": "Davi", "preco": 1350, "cor": None,
+     "retrato": "davi_frente.png", "costas": "davi_costas.png"},
+    {"id": "yasmin", "nome": "Yasmin", "preco": 2200, "cor": None,
+     "retrato": "yasmin_frente.png", "costas": "yasmin_costas.png"},
+    {"id": "rafael", "nome": "Rafael", "preco": 3200, "cor": None,
+     "retrato": "rafael_frente.png", "costas": "rafael_costas.png"},
+    {"id": "dourada", "nome": "Aurora", "preco": 5000, "cor": None,
+     "retrato": "aurora_frente.png", "costas": "aurora_costas.png"},
+    {"id": "goat", "nome": "GOAT", "preco": 10000, "cor": None,
+     "retrato": "goat_frente.png", "costas": "goat_costas.png"},
+), key=lambda item: item["preco"]))
+
+# Os IDs antigos continuam iguais para preservar compras e equipamento salvos.
+INSPETORES_POR_PAGINA = 3
 
 
 def perfil_novo():
@@ -78,6 +95,15 @@ def abrir_loja(estado):
     estado["loja_selecao"] = next(i for i, item in enumerate(INSPETORES)
                                   if item["id"] == estado["perfil"]["equipado"])
     estado["loja_mensagem"] = "Escolha uma aparência. Enter compra e equipa."
+
+
+def mudar_pagina_loja(estado, direcao):
+    """Troca a página mantendo a coluna; as extremidades não dão a volta."""
+    selecao = estado.get("loja_selecao", 0)
+    ultima = (len(INSPETORES) - 1) // INSPETORES_POR_PAGINA
+    pagina = max(0, min(ultima, selecao // INSPETORES_POR_PAGINA + direcao))
+    estado["loja_selecao"] = min(len(INSPETORES) - 1,
+        pagina * INSPETORES_POR_PAGINA + selecao % INSPETORES_POR_PAGINA)
 
 
 def comprar_ou_equipar(estado):

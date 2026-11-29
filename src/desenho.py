@@ -4,7 +4,7 @@ from math import ceil
 from pathlib import Path
 
 import pygame
-from src.funcoes import texto_feedback, texto_derrota
+from src.funcoes import texto_feedback, texto_erro
 
 from src.config import (FAIXAS_X, Y_INSPETOR, DEFEITOS, LIMITE_ERROS,
                         FASE_FIM, FASE_FEEDBACK, FASE_JOGANDO, FASE_MENU,
@@ -12,9 +12,11 @@ from src.config import (FAIXAS_X, Y_INSPETOR, DEFEITOS, LIMITE_ERROS,
                         Y_BASE_PORTAS, Y_FIM_ESTEIRA, Y_INICIO_ESTEIRA,
                         ALTURA_INSPETOR, Y_PASSAGEM_PORTA)
 from src.funcoes import total_da_fase
-from src.config import FASE_LOJA, SPRITES_PRODUTOS
-from src.loja import INSPETORES
+from src.config import FASE_LOJA, SPRITES_PRODUTOS, TEMPO_CHEGADA, TEMPO_DECISAO
+from src.loja import INSPETORES, INSPETORES_POR_PAGINA
 from src.transporte import rect_produto_ativo
+from src.interface import (MENU_OPCOES, LOJA_CARTOES, LOJA_ANTERIOR, LOJA_PROXIMA,
+                           HISTORICO_ANTERIOR, HISTORICO_PROXIMO)
 
 ARTES = Path(__file__).resolve().parents[1] / "assets" / "imagens"
 FUNDO = (13, 25, 36)
@@ -234,12 +236,35 @@ def desenhar_cenario(tela, zona, portas=None, faixa_ativa=None, tempo_ms=0, em_m
     desenhar_zonas(tela, zona)
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=2 * len(INSPETORES))
+def _arte_inspetor(nome, tamanho):
+    """PNG com alfa, escala proporcional e pixels sem suavização."""
+    caminho = ARTES / "inspetores" / nome
+    try:
+        original = pygame.image.load(str(caminho))
+    except (OSError, pygame.error):
+        return None
+    if pygame.display.get_surface() is not None:
+        original = original.convert_alpha()
+    limites = original.get_bounding_rect(min_alpha=1)
+    if not limites.width or not limites.height:
+        return None
+    original = original.subsurface(limites)
+    escala = min(tamanho[0] / limites.width, tamanho[1] / limites.height)
+    return pygame.transform.scale(original, (max(1, round(limites.width * escala)),
+                                             max(1, round(limites.height * escala))))
+
+
+@lru_cache(maxsize=len(INSPETORES))
 def _inspetor_pronto(aparencia="padrao"):
+    item = next((item for item in INSPETORES if item["id"] == aparencia), INSPETORES[0])
+    if item.get("costas"):
+        # Uma arte ausente não deve trocar GOAT silenciosamente pela inspetora.
+        return _arte_inspetor(item["costas"], (76, ALTURA_INSPETOR))
     original = _arte("inspetor_a.png", (76, ALTURA_INSPETOR))
     if original is None:
         return None
-    cor = next((item["cor"] for item in INSPETORES if item["id"] == aparencia), None)
+    cor = item["cor"]
     if cor is None:
         return original
     arte = original.copy()
@@ -351,48 +376,96 @@ def desenhar_tela_fim(tela, fontes, estado):
     venceu = estado["desfecho"] == "vitoria"
     _texto(tela, fontes["titulo"], "VITÓRIA · TURNO CONCLUÍDO" if venceu else "DERROTA · LIMITE DE ERROS",
            (112, 94), VERDE if venceu else VERMELHO)
-    for y, nome, valor in [(142, "Pontuação final", estado["pontos"]),
-                            (169, "Erros cometidos", estado["erros"]),
-                            (196, "Recorde", estado["recorde"]),
-                            (223, "Recomendações erradas da IA", estado["ia_errou"]),
-                            (250, "Vezes que você corrigiu a IA", estado["ia_corrigida"])]:
-        _texto(tela, fontes["normal"], nome, (112, y))
-        texto = fontes["normal"].render(str(valor), True, CIANO)
-        tela.blit(texto, texto.get_rect(topright=(686, y)))
-    pygame.draw.line(tela, SUAVE, (112, 283), (686, 283))
-    if not venceu:
-        _texto(tela, fontes["normal"], "ERRO QUE ENCERROU A PARTIDA", (112, 296), AMARELO)
-        y = 328
-        for linha in texto_derrota(estado.get("derrota_detalhe")):
+    for x, nome, valor in [(204, "PONTUAÇÃO", estado["pontos"]),
+                           (400, "ERROS", estado["erros"]), (596, "RECORDE", estado["recorde"])]:
+        _texto_central(tela, fontes["rotulo"], nome, (x, 151), SUAVE)
+        _texto_central(tela, fontes["numero"], valor, (x, 178), CIANO, 160)
+    _texto(tela, fontes["pequena"], f"Recomendações erradas da IA: {estado['ia_errou']}", (112, 213))
+    _texto(tela, fontes["pequena"], f"Correções feitas pelo jogador: {estado['ia_corrigida']}", (112, 235))
+    pygame.draw.line(tela, SUAVE, (112, 264), (686, 264))
+    historico = estado.get("historico_erros", [])
+    pagina = max(0, min(len(historico) - 1, estado.get("historico_pagina", 0)))
+    _texto(tela, fontes["normal"], "HISTÓRICO DE TODOS OS ERROS", (112, 278), AMARELO)
+    if historico:
+        y = 310
+        for linha in texto_erro(historico[pagina]):
             y = _linhas(tela, fontes["pequena"], linha, 112, y, 574) + 4
-    _texto(tela, fontes["pequena"], "Supervisão humana faz a diferença.", (112, 508), SUAVE)
-    _texto(tela, fontes["pequena"], estado.get("controles", "Enter: nova partida | M: menu | Esc: sair"),
+    else:
+        _texto(tela, fontes["normal"], "Nenhum erro registrado nesta partida.", (112, 324), VERDE)
+    _botao_pagina(tela, fontes, HISTORICO_ANTERIOR, "ANTERIOR", -1, pagina > 0)
+    _botao_pagina(tela, fontes, HISTORICO_PROXIMO, "PRÓXIMO", 1, pagina < len(historico) - 1)
+    contador = f"Erro {pagina+1} de {len(historico)}" if historico else "Sem erros"
+    _texto_central(tela, fontes["pequena"], contador, (400, 497), TEXTO)
+    _texto(tela, fontes["rotulo"], "Setas/PgUp/PgDn ou roda do mouse: erros | Enter: reiniciar | M: menu | Esc: sair",
            (112, 536), SUAVE)
 
 
+def _texto_central(tela, fonte, texto, centro, cor=TEXTO, largura=None):
+    imagem = fonte.render(str(texto), True, cor)
+    if largura and imagem.get_width() > largura:
+        escala = largura / imagem.get_width()
+        imagem = pygame.transform.scale(imagem, (largura, max(1, round(imagem.get_height() * escala))))
+    tela.blit(imagem, imagem.get_rect(center=centro))
+
+
+def _painel_industrial(tela, rect, selecionado=False):
+    """Moldura chanfrada, parafusos e faixas de segurança do modelo D."""
+    rect = pygame.Rect(rect)
+    x, y, w, h = rect
+    cantos = [(x+12,y), (x+w-12,y), (x+w,y+12), (x+w,y+h-12),
+              (x+w-12,y+h), (x+12,y+h), (x,y+h-12), (x,y+12)]
+    pygame.draw.polygon(tela, (10, 19, 27), cantos)
+    pygame.draw.polygon(tela, CIANO if selecionado else (98, 120, 130), cantos, 3)
+    pygame.draw.rect(tela, (17, 46, 58), rect.inflate(-18, -22), border_radius=8)
+    pygame.draw.rect(tela, (31, 103, 117), rect.inflate(-22, -26), 2, border_radius=7)
+    for px in (x+12, x+w-15):
+        for py in (y+12, y+h-15):
+            pygame.draw.rect(tela, (155, 171, 177), (px, py, 3, 3))
+    for dx in range(0, 48, 12):
+        pygame.draw.polygon(tela, AMARELO, [(x+w//2-24+dx,y+h-9),
+            (x+w//2-18+dx,y+h-9), (x+w//2-12+dx,y+h-15), (x+w//2-18+dx,y+h-15)])
+    pygame.draw.rect(tela, AMARELO if selecionado else CIANO, (x+w//2-25,y+5,50,4))
+
+
 def desenhar_menu(tela, fontes, estado):
-    """Tela inicial para escolher Fases ou Infinito."""
+    """Modelo D: telão, três terminais e indicadores entre os terminais."""
     desenhar_fundo(tela)
-    escurecer = pygame.Surface((800, 600), pygame.SRCALPHA)
-    escurecer.fill((4, 12, 20, 145))
-    tela.blit(escurecer, (0, 0))
-    _texto(tela, fontes["titulo"], "FÁBRICA 404", (235, 115), TEXTO)
-    _texto(tela, fontes["normal"], "CONTROLE DE QUALIDADE", (290, 153), CIANO)
-    _texto(tela, fontes["pequena"], "Escolha como quer jogar", (310, 224), SUAVE)
+    # O fundo e o inspetor continuam visíveis no espaço entre os painéis.
+    _painel_industrial(tela, (120, 60, 560, 106), True)
+    _texto_central(tela, fontes["titulo"], "FÁBRICA 404", (400, 101))
+    _texto_central(tela, fontes["normal"], "CONTROLE DE QUALIDADE", (400, 132), CIANO)
+    for indice, (modo, titulo, tecla, rect) in enumerate(MENU_OPCOES):
+        x, y, w, h = rect
+        selecionado = indice == estado.get("menu_selecao", 1)
+        pygame.draw.rect(tela, (29, 43, 53), (x+w//2-10, y+h, 20, 25))
+        pygame.draw.rect(tela, (70, 93, 104), (x+w//2-32, y+h+21, 64, 5))
+        _painel_industrial(tela, rect, selecionado)
+        _texto_central(tela, fontes["titulo"], titulo, (x+w//2, y+49), CIANO if selecionado else TEXTO)
+        subtitulo = "SEM LIMITE" if modo == "infinito" else "PROGRESSÃO" if modo == "fases" else "INSPETORES"
+        _texto_central(tela, fontes["rotulo"], subtitulo, (x+w//2, y+78), SUAVE)
+        _texto_central(tela, fontes["rotulo"], f"TECLA {tecla}", (x+w//2, y+98), AMARELO)
+    for rect, rotulo, valor in [((204, 420, 156, 62), "RECORDE", estado["recorde"]),
+                                ((440, 420, 156, 62), "SALDO", estado.get("perfil", {}).get("saldo", 0))]:
+        _painel_industrial(tela, rect)
+        x, y, w, h = rect
+        _texto_central(tela, fontes["rotulo"], rotulo, (x+w//2, y+20), AMARELO)
+        _texto_central(tela, fontes["numero"], f"{valor:,}".replace(",", "."),
+                       (x+w//2, y+40), TEXTO, w-28)
+    desenhar_inspetor(tela, 1, estado.get("perfil", {}).get("equipado", "padrao"))
+    _cartao(tela, (0, 574, 800, 26), 245)
+    _texto_central(tela, fontes["pequena"],
+                   "Clique ou setas + Enter · 1: Fases · 2: Infinito · 3: Loja · Esc: sair", (400, 587), SUAVE)
 
-    for rect, titulo, detalhe in [
-        ((230, 310, 340, 58), "1  ·  MODO FASES", "Avance por fases com mais produtos e menos tempo."),
-        ((230, 382, 340, 58), "2  ·  MODO INFINITO", "Continue até perder; a velocidade aumenta aos poucos."),
-        ((230, 454, 340, 58), "3  ·  LOJA DE INSPETORES", "Compre e equipe aparências com seu saldo."),
-    ]:
-        _cartao(tela, rect, 238)
-        _texto(tela, fontes["normal"], titulo, (rect[0]+16, rect[1]+7), CIANO)
-        _texto(tela, fontes["rotulo"], detalhe, (rect[0]+16, rect[1]+34), SUAVE)
 
-    saldo = estado.get("perfil", {}).get("saldo", 0)
-    _texto(tela, fontes["pequena"], f"RECORDE  {estado['recorde']}    ·    SALDO  {saldo}", (260, 530), AMARELO)
-    _texto(tela, fontes["rotulo"], "Clique em uma opção ou use 1, 2 e 3 · Esc: sair",
-           (236, 558), SUAVE)
+def _botao_pagina(tela, fontes, rect, texto, direcao, habilitado):
+    rect = pygame.Rect(rect)
+    cor = CIANO if habilitado else (76, 97, 110)
+    _cartao(tela, rect)
+    pygame.draw.rect(tela, cor, rect, 2)
+    cx = rect.left + 16 if direcao < 0 else rect.right - 16
+    cy = rect.centery
+    pygame.draw.polygon(tela, cor, [(cx+direcao*5, cy), (cx-direcao*4, cy-6), (cx-direcao*4, cy+6)])
+    _texto_central(tela, fontes["pequena"], texto, (rect.centerx-direcao*8, cy), cor)
 
 
 def desenhar_loja(tela, fontes, estado):
@@ -400,30 +473,39 @@ def desenhar_loja(tela, fontes, estado):
     _cartao(tela, (24, 36, 752, 530), 247)
     _texto(tela, fontes["titulo"], "LOJA DE INSPETORES", (48, 56), CIANO)
     perfil = estado["perfil"]
-    _texto(tela, fontes["normal"], f"Saldo: {perfil['saldo']} pontos", (48, 96), AMARELO)
-    _texto(tela, fontes["pequena"], "Cada acerto rende 10 ao saldo. Aparências são apenas cosméticas.", (48, 127), SUAVE)
-    for i, item in enumerate(INSPETORES):
-        x = 44 + i * 180
-        rect = pygame.Rect(x, 171, 172, 252)
+    saldo = f"{perfil['saldo']:,}".replace(",", ".")
+    _texto(tela, fontes["normal"], f"Saldo: {saldo} pontos", (48, 96), AMARELO)
+    _texto(tela, fontes["pequena"], "Apenas cosméticos · Catálogo em ordem crescente de preço · 10 pontos por acerto", (48, 127), SUAVE)
+    selecao = estado.get("loja_selecao", 0)
+    pagina = selecao // INSPETORES_POR_PAGINA
+    inicio = pagina * INSPETORES_POR_PAGINA
+    for coluna, item in enumerate(INSPETORES[inicio:inicio + INSPETORES_POR_PAGINA]):
+        rect = pygame.Rect(LOJA_CARTOES[coluna])
+        x = rect.x
         _cartao(tela, rect)
-        selecionado = i == estado.get("loja_selecao", 0)
+        selecionado = inicio + coluna == selecao
         pygame.draw.rect(tela, CIANO if selecionado else SUAVE, rect, 3 if selecionado else 1)
-        arte = _inspetor_pronto(item["id"])
+        arte = _arte_inspetor(item["retrato"], (184, 184))
         if arte is not None:
-            tela.blit(arte, arte.get_rect(midbottom=(x+86, 321)))
+            tela.blit(arte, arte.get_rect(midbottom=(x+116, 357)))
         else:
-            pygame.draw.rect(tela, item["cor"] or CIANO, (x+68, 235, 36, 64))
-            pygame.draw.rect(tela, AMARELO, (x+64, 221, 44, 14))
-        _texto(tela, fontes["normal"], item["nome"], (x+12, 333))
-        preco = f"Preço: {item['preco']} pontos" if item["preco"] else "Grátis"
-        _texto(tela, fontes["pequena"], preco, (x+12, 362), SUAVE)
+            _texto(tela, fontes["pequena"], "Retrato indisponível", (x+16, 260), AMARELO)
+        _texto(tela, fontes["numero"], item["nome"], (x+16, 364))
+        valor = f"{item['preco']:,}".replace(",", ".")
+        preco = f"Preço: {valor} pontos" if item["preco"] else "Grátis"
+        _texto(tela, fontes["pequena"], preco, (x+16, 397), SUAVE)
         status = ("EQUIPADO" if perfil["equipado"] == item["id"] else
-                  "COMPRADO" if item["id"] in perfil["comprados"] else "BLOQUEADO")
-        _texto(tela, fontes["pequena"], status, (x+12, 390), VERDE if status != "BLOQUEADO" else AMARELO)
-    _linhas(tela, fontes["normal"], estado.get("loja_mensagem", ""), 48, 439, 704, CIANO)
-    _texto(tela, fontes["pequena"], estado.get("aviso_carteira", ""), (48, 492), AMARELO)
-    _texto(tela, fontes["pequena"], "Setas: escolher | Enter: comprar/equipar | Esc ou M: voltar ao menu",
-           (48, 530), SUAVE)
+                  "COMPRADO" if item["id"] in perfil["comprados"] else "DISPONÍVEL")
+        _texto(tela, fontes["pequena"], status, (x+16, 424), VERDE if status != "DISPONÍVEL" else AMARELO)
+    paginas = ceil(len(INSPETORES) / INSPETORES_POR_PAGINA)
+    _botao_pagina(tela, fontes, LOJA_ANTERIOR, "ANTERIOR", -1, pagina > 0)
+    _botao_pagina(tela, fontes, LOJA_PROXIMA, "PRÓXIMA", 1, pagina < paginas - 1)
+    _texto_central(tela, fontes["pequena"],
+                   f"Página {pagina + 1}/{paginas} · {len(INSPETORES)} inspetores", (400, 475), TEXTO)
+    _linhas(tela, fontes["pequena"], estado.get("loja_mensagem", ""), 48, 499, 704, CIANO)
+    _texto(tela, fontes["pequena"], estado.get("aviso_carteira", ""), (48, 520), AMARELO)
+    _texto(tela, fontes["rotulo"], "Clique/setas: selecionar | PgUp/PgDn: página | Enter: comprar/equipar | Esc/M: menu",
+           (48, 546), SUAVE)
 
 
 def desenhar_fase_concluida(tela, fontes, estado):
@@ -485,7 +567,9 @@ def _desenhar_quadro(tela, interface, fontes, estado, zona, rect_produto, tempo_
     for produto, rect in renderizaveis:
         ativo = next(item for item in ativos if item["produto"] is produto)
         prazo = ativo["tempo_decisao"] if ativo["chegou"] else ativo["tempo_chegada"]
-        limite = estado.get("tempo_decisao_base", 4.0) if ativo["chegou"] else 2.0
+        # Usa o prazo atribuído ao produto, mesmo se o nível já tiver subido.
+        limite = (ativo.get("limite_decisao", TEMPO_DECISAO) if ativo["chegou"]
+                  else ativo.get("limite_chegada", TEMPO_CHEGADA))
         largura_barra = max(18, rect.width)
         x_barra = rect.centerx-largura_barra//2
         y_barra = rect.top-8

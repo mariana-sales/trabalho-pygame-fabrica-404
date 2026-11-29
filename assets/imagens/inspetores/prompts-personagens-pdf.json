@@ -1,0 +1,18 @@
+{
+  "ferramenta": "image_gen integrada",
+  "referencias": "Retratos extraidos da pagina 2 do PDF Fabrica_404_Decisoes_e_Melhorias.pdf e inspetor_a.png para camera e pose",
+  "prompts": [
+    [
+      "davi",
+      "Use case: style-transfer. Create one FULL BODY REAR VIEW gameplay sprite for Fábrica 404. Input 1 is the definitive identity, clothes and color design from the user's PDF. Input 2 establishes the exact rear-facing camera, compact proportions, clipboard pose and chunky pixel style of the existing game. Translate the person in input 1 to this camera: completely facing away, back of head and torso, full body helmet to boots, clipboard in right hand, other arm relaxed. Keep identity from input 1, not the red-haired person from input 2. Black pixel outlines, crisp stepped shades, limited palette, no smooth gradients. Single centered figure with small clear margin, genuine transparent RGBA background, no scenery, no shadow, no text or labels. DAVI is the dark-brown-skinned male inspector with short tight black curls, CYAN hardhat, STEEL GRAY long-sleeved work uniform, ORANGE with silver reflective bands across chest/back and arms, matching gray cargo trousers with orange/silver ankle bands and black boots. Back of neck and hands dark brown. Preserve cyan helmet and orange trims."
+    ],
+    [
+      "yasmin",
+      "Use case: style-transfer. Create one FULL BODY REAR VIEW gameplay sprite for Fábrica 404. Input 1 is the definitive identity, clothes and color design from the user's PDF. Input 2 establishes the exact rear-facing camera, compact proportions, clipboard pose and chunky pixel style of the existing game. Translate the person in input 1 to this camera: completely facing away, back of head and torso, full body helmet to boots, clipboard in right hand, other arm relaxed. Keep identity from input 1, not the red-haired person from input 2. Black pixel outlines, crisp stepped shades, limited palette, no smooth gradients. Single centered figure with small clear margin, genuine transparent RGBA background, no scenery, no shadow, no text or labels. YASMIN is the light warm-skinned female inspector with PURPLE hair in low bun, ORANGE hardhat, deep PETROLEUM BLUE-TEAL uniform, cyan pocket details and tool belt, dark gloves with cyan marks, silver sleeve bands, matching teal work trousers and dark work boots. Preserve purple bun, orange hardhat, cyan utility pouches and dark clipboard."
+    ],
+    [
+      "rafael",
+      "Use case: style-transfer. Create one FULL BODY REAR VIEW gameplay sprite for Fábrica 404. Input 1 is the definitive identity, clothes and color design from the user's PDF. Input 2 establishes the exact rear-facing camera, compact proportions, clipboard pose and chunky pixel style of the existing game. Translate the person in input 1 to this camera: completely facing away, back of head and torso, full body helmet to boots, clipboard in right hand, other arm relaxed. Keep identity from input 1, not the red-haired person from input 2. Black pixel outlines, crisp stepped shades, limited palette, no smooth gradients. Single centered figure with small clear margin, genuine transparent RGBA background, no scenery, no shadow, no text or labels. RAFAEL is the warm light-skinned sturdy male inspector with SHORT AUBURN hair (no ponytail), WHITE/silver hardhat, BURGUNDY RED long-sleeved work uniform, YELLOW and silver reflective bands over shoulders and across back, matching burgundy cargo trousers with yellow/silver ankle bands and black boots. Keep broader build and white helmet."
+    ]
+  ]
+}

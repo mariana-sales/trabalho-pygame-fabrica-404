@@ -10,6 +10,8 @@
 #            ia_errou, ia_corrigida, resultado, frames_feedback, desfecho, recorde
 #            tempo_chegada (segundos restantes), chegou (bool),
 #            tempo_decisao (segundos restantes)
+# historico_erros: snapshots em ordem de conclusão, preservados entre fases
+#                 e reiniciados por iniciar_modo; historico_pagina: índice da página.
 
 import random
 from src.loja import perfil_novo
@@ -22,7 +24,8 @@ from src.config import (
     MODO_FASES, MODO_INFINITO, TEMPO_DECISAO_MINIMO,
     REDUCAO_TEMPO_POR_DIFICULDADE, ACRESCIMO_VELOCIDADE_POR_DIFICULDADE,
     INTERVALO_DIFICULDADE_INFINITO_MIN, INTERVALO_DIFICULDADE_INFINITO_MAX,
-    INTERVALO_CHEGADA_PRODUTOS,
+    INTERVALO_CHEGADA_PRODUTOS, INTERVALO_CHEGADA_MINIMO,
+    REDUCAO_INTERVALO_POR_DIFICULDADE,
 )
 
 def calcular_pontos(pontos_atual, pontos_ganhos):
@@ -113,6 +116,13 @@ def parametros_dificuldade(nivel):
     return tempo, velocidade
 
 
+def intervalo_entre_produtos(nivel):
+    """Acelera as chegadas gradualmente, com o mesmo ritmo nos dois modos."""
+    nivel = max(0, int(nivel))
+    return max(INTERVALO_CHEGADA_MINIMO,
+               INTERVALO_CHEGADA_PRODUTOS - nivel * REDUCAO_INTERVALO_POR_DIFICULDADE)
+
+
 def gerar_produto_infinito():
     """Gera um item independente para continuar uma partida infinita."""
     defeitos = sortear_defeitos() if random.random() < 0.5 else []
@@ -137,6 +147,8 @@ def _criar_produto_ativo(produto, indice, tempo_decisao):
         "chegou": False,
         "tempo_chegada": TEMPO_CHEGADA,
         "tempo_decisao": tempo_decisao,
+        "limite_chegada": TEMPO_CHEGADA,
+        "limite_decisao": tempo_decisao,
     }
 
 
@@ -172,7 +184,7 @@ def liberar_proximo_produto(estado, tempo_decisao=None):
             and estado["proximo_produto"] >= len(estado["produtos"])):
         estado["produto_infinito_enfileirado"] = False
     estado["indice"] = indice
-    estado["tempo_ate_proximo_produto"] = INTERVALO_CHEGADA_PRODUTOS
+    estado["tempo_ate_proximo_produto"] = intervalo_entre_produtos(estado.get("nivel_dificuldade", 0))
     return True
 
 
@@ -208,7 +220,7 @@ def iniciar_modo(estado, modo):
         modo = MODO_FASES
     estado.update(pontos=0, erros=0, ia_errou=0, ia_corrigida=0,
                   resultado=None, desfecho=None, derrota_detalhe=None, fase_numero=1,
-                  produtos_concluidos=0)
+                  produtos_concluidos=0, historico_erros=[], historico_pagina=0)
     if modo == MODO_FASES:
         configurar_fase(estado, 1)
         return
@@ -255,6 +267,8 @@ def criar_estado(recorde):
         "frames_feedback": 0,
         "desfecho": None,
         "derrota_detalhe": None,
+        "historico_erros": [],
+        "historico_pagina": 0,
         "recorde": recorde,
         "tempo_chegada": TEMPO_CHEGADA,
         "chegou": False,
@@ -282,6 +296,7 @@ def criar_estado_menu(recorde):
     """Cria um estado novo na tela inicial sem iniciar uma partida."""
     estado = criar_estado(recorde)
     estado["fase"] = "menu"
+    estado["menu_selecao"] = 1
     return estado
 
 
@@ -378,6 +393,57 @@ def verificar_desfecho(erros, concluidos, total, limite_erros):
     if partida_vencida(erros, concluidos, total, limite_erros):
         return "vitoria"
     return None
+
+
+def registrar_erro(estado, ativo, resultado):
+    """Congela o produto efetivamente finalizado; não usa a faixa selecionada."""
+    produto = ativo["produto"]
+    historico = estado.setdefault("historico_erros", [])
+    detalhe = {
+        "ordem": len(historico) + 1,
+        "nome": produto["nome"],
+        "faixa": produto["faixa"],
+        "numero": ativo["indice"] + 1,
+        "fase_numero": estado.get("fase_numero", 0),
+        "tipo": "tempo_esgotado" if resultado["decisao"] is None else "escolha_incorreta",
+        "defeitos": list(produto["defeitos"]),
+        "decisao": resultado["decisao"],
+        "resposta_correta": resultado["resposta_correta"],
+        "recomendacao_ia": produto.get("recomendacao_ia"),
+        "prazo": ("decisao" if ativo["chegou"] else "chegada")
+                 if resultado["decisao"] is None else None,
+    }
+    historico.append(detalhe)
+    return detalhe
+
+
+def mudar_pagina_historico(estado, direcao):
+    ultima = max(0, len(estado.get("historico_erros", [])) - 1)
+    estado["historico_pagina"] = max(0, min(ultima, estado.get("historico_pagina", 0) + direcao))
+
+
+def texto_erro(detalhe):
+    """Resumo completo para uma página do histórico, incluindo a explicação."""
+    faixa = ("esquerda", "central", "direita")[detalhe["faixa"]]
+    fase = f"Fase {detalhe['fase_numero']}" if detalhe.get("fase_numero") else "Infinito"
+    linhas = [f"{fase} · Produto #{detalhe['numero']}: {detalhe['nome']} · faixa {detalhe['faixa'] + 1} ({faixa})"]
+    if detalhe["decisao"] is None:
+        prazo = "antes de chegar à faixa" if detalhe["prazo"] == "chegada" else "durante a decisão"
+        linhas.append(f"Tempo esgotado {prazo}.")
+    else:
+        linhas.append("Tipo do erro: escolha incorreta.")
+    decisao = detalhe["decisao"].upper() if detalhe["decisao"] else "NENHUMA"
+    linhas.append(f"Sua decisão: {decisao} · Correta: {detalhe['resposta_correta'].upper()}")
+    defeitos = [DEFEITOS.get(codigo, codigo) for codigo in detalhe["defeitos"]]
+    linhas.append("Defeitos: " + ", ".join(defeitos) + "." if defeitos else
+                  "Sem defeitos: este produto deveria ser aprovado.")
+    recomendacao = detalhe.get("recomendacao_ia")
+    if recomendacao:
+        avaliacao = "correta" if recomendacao == detalhe["resposta_correta"] else "incorreta"
+        linhas.append(f"A IA recomendou: {recomendacao.upper()} ({avaliacao}).")
+    else:
+        linhas.append("Recomendação da IA: indisponível.")
+    return linhas
 
 
 def texto_derrota(detalhe):
