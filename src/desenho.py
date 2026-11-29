@@ -4,12 +4,17 @@ from math import ceil
 from pathlib import Path
 
 import pygame
-from src.funcoes import texto_feedback
+from src.funcoes import texto_feedback, texto_derrota
 
 from src.config import (FAIXAS_X, Y_INSPETOR, DEFEITOS, LIMITE_ERROS,
-                        FASE_FIM, FASE_FEEDBACK, FASE_JOGANDO, PORTAS_X,
+                        FASE_FIM, FASE_FEEDBACK, FASE_JOGANDO, FASE_MENU,
+                        FASE_CONCLUIDA, MODO_INFINITO, PORTAS_X,
                         Y_BASE_PORTAS, Y_FIM_ESTEIRA, Y_INICIO_ESTEIRA,
                         ALTURA_INSPETOR, Y_PASSAGEM_PORTA)
+from src.funcoes import total_da_fase
+from src.config import FASE_LOJA, SPRITES_PRODUTOS
+from src.loja import INSPETORES
+from src.transporte import rect_produto_ativo
 
 ARTES = Path(__file__).resolve().parents[1] / "assets" / "imagens"
 FUNDO = (13, 25, 36)
@@ -20,11 +25,6 @@ CIANO = (62, 216, 226)
 AMARELO = (255, 199, 75)
 VERDE = (102, 226, 153)
 VERMELHO = (255, 132, 129)
-SPRITES_PRODUTOS = {
-    "Caixa": "produto_caixa.png", "Pacote": "produto_caixa.png",
-    "Garrafa": "produto_garrafa.png", "Frasco": "produto_garrafa.png",
-    "Lata": "produto_lata.png", "Peça mecânica": "produto_peca_mecanica.png",
-}
 
 
 def criar_fontes():
@@ -41,7 +41,10 @@ def _arte(nome, tamanho=None):
     caminho = ARTES / pasta / nome
     if not caminho.is_file():
         return None
-    original = pygame.image.load(str(caminho))
+    try:
+        original = pygame.image.load(str(caminho))
+    except (OSError, pygame.error):
+        return None
     if pygame.display.get_surface() is not None:
         original = original.convert_alpha()
     if tamanho is None:
@@ -198,6 +201,13 @@ def zona_da_faixa(zona, faixa):
 
 def estados_portas_inspecao(produto, rect_produto, zona):
     portas = ["aberta"] * len(FAIXAS_X)
+    if isinstance(produto, list):
+        for item in produto:
+            item_produto, item_rect = item
+            faixa = item_produto["faixa"]
+            if item_rect.colliderect(zona_da_faixa(zona, faixa)):
+                portas[faixa] = "fechada"
+        return tuple(portas)
     if produto is not None and rect_produto is not None:
         faixa = produto["faixa"]
         if (rect_produto.top >= Y_PASSAGEM_PORTA
@@ -224,9 +234,29 @@ def desenhar_cenario(tela, zona, portas=None, faixa_ativa=None, tempo_ms=0, em_m
     desenhar_zonas(tela, zona)
 
 
-def desenhar_inspetor(tela, faixa_inspetor):
+@lru_cache(maxsize=8)
+def _inspetor_pronto(aparencia="padrao"):
+    original = _arte("inspetor_a.png", (76, ALTURA_INSPETOR))
+    if original is None:
+        return None
+    cor = next((item["cor"] for item in INSPETORES if item["id"] == aparencia), None)
+    if cor is None:
+        return original
+    arte = original.copy()
+    # Apenas os tons azul-marinho do tecido. Cabelo, pele, capacete,
+    # faixas refletivas e contornos mantêm os pixels e as cores originais.
+    for y in range(arte.get_height()):
+        for x in range(arte.get_width()):
+            r, g, b, alfa = arte.get_at((x, y))
+            if alfa and b > r * 1.15 and b > g * 1.08 and 18 < b < 145:
+                luz = b / 70
+                arte.set_at((x, y), (*[min(220, round(c * luz)) for c in cor], alfa))
+    return arte
+
+
+def desenhar_inspetor(tela, faixa_inspetor, aparencia="padrao"):
     x = FAIXAS_X[faixa_inspetor]
-    arte = _arte("inspetor_a.png", (76, ALTURA_INSPETOR, Y_PASSAGEM_PORTA))
+    arte = _inspetor_pronto(aparencia)
     if arte is not None:
         tela.blit(arte, arte.get_rect(midbottom=(x, Y_INSPETOR)))
     else:
@@ -236,11 +266,17 @@ def desenhar_inspetor(tela, faixa_inspetor):
 
 def desenhar_produto(tela, rect_produto, produto=None):
     nome = produto["nome"] if produto is not None else "Caixa"
-    arte = _arte(SPRITES_PRODUTOS.get(nome, "produto_caixa.png"), rect_produto.size)
+    arquivo = SPRITES_PRODUTOS.get(nome)
+    arte = _arte(arquivo, rect_produto.size) if arquivo else None
     if arte is not None:
         tela.blit(arte, arte.get_rect(midbottom=rect_produto.midbottom))
     else:
-        pygame.draw.rect(tela, (199, 151, 92), rect_produto, border_radius=3)
+        # Ícone de recurso indisponível, neutro; nunca indica um defeito sorteado.
+        pygame.draw.rect(tela, (72, 96, 115), rect_produto)
+        pygame.draw.rect(tela, (172, 203, 216), rect_produto, 2)
+        x, y = rect_produto.center
+        pygame.draw.rect(tela, TEXTO, (x-1, y-6, 3, 3))
+        pygame.draw.rect(tela, TEXTO, (x-1, y-1, 3, 7))
 
 
 def desenhar_painel(tela, fontes, produto):
@@ -257,16 +293,32 @@ def desenhar_painel(tela, fontes, produto):
         _texto(tela, fontes["normal"], "Sem defeitos", (202, y), VERDE)
     _texto(tela, fontes["rotulo"], "RECOMENDAÇÃO DA IA", (554, 80), SUAVE)
     _texto(tela, fontes["normal"], produto["recomendacao_ia"].upper(), (554, 99), CIANO)
-    _texto(tela, fontes["pequena"], "Compare com as características.", (554, 131), SUAVE)
+    restante = produto.get("_tempo_restante")
+    aviso = f"Prazo: {restante:.1f}s" if restante is not None else "Compare com as características."
+    _texto(tela, fontes["pequena"], aviso, (554, 131), AMARELO if restante is not None else SUAVE)
+
+
+def desenhar_painel_vazio(tela, fontes):
+    _cartao(tela, (12, 62, 776, 91), 211)
+    for x in (188, 540):
+        pygame.draw.line(tela, (49, 77, 94), (x, 82), (x, 144))
+    _texto(tela, fontes["rotulo"], "FAIXA DO INSPETOR", (24, 80), SUAVE)
+    _texto(tela, fontes["pequena"], "Sem produto na zona", (24, 106), TEXTO)
+    _texto(tela, fontes["rotulo"], "ATENÇÃO ÀS OUTRAS ESTEIRAS", (202, 80), SUAVE)
+    _texto(tela, fontes["pequena"], "Produtos ativos têm prazos independentes.", (202, 105), AMARELO)
+    _texto(tela, fontes["rotulo"], "CONTROLES", (554, 80), SUAVE)
+    _texto(tela, fontes["pequena"], "← → trocar de faixa", (554, 105), CIANO)
 
 
 def desenhar_hud(tela, fontes, estado):
     _cartao(tela, (12, 6, 776, 48), 237)
     pygame.draw.line(tela, CIANO, (16, 51), (784, 51))
-    total = len(estado["produtos"])
-    progresso = min(estado["indice"]+1, total)
+    total = estado.get("total_fase") or len(estado["produtos"])
+    concluidos = estado.get("produtos_concluidos", 0)
+    produto_atual = (f'{concluidos} / ∞' if estado.get("modo") == MODO_INFINITO
+                     else f'{min(concluidos, total)} / {total}')
     dados = [("PONTOS", estado["pontos"]), ("ERROS", f'{estado["erros"]} / {LIMITE_ERROS}'),
-             ("PRODUTO", f'{progresso} / {total}'), ("RECORDE", estado["recorde"])]
+             ("AVANÇO", produto_atual), ("RECORDE", estado["recorde"])]
     for i, (rotulo, valor) in enumerate(dados):
         x = 30+i*194
         pygame.draw.line(tela, (49, 77, 94), (x-14, 12), (x-14, 49))
@@ -295,58 +347,179 @@ def desenhar_feedback(tela, fontes, linhas):
 
 
 def desenhar_tela_fim(tela, fontes, estado):
-    _cartao(tela, (130, 100, 540, 430), 237)
+    _cartao(tela, (90, 78, 620, 484), 245)
     venceu = estado["desfecho"] == "vitoria"
     _texto(tela, fontes["titulo"], "VITÓRIA · TURNO CONCLUÍDO" if venceu else "DERROTA · LIMITE DE ERROS",
-           (154, 122), VERDE if venceu else VERMELHO)
-    for y, nome, valor in [(190, "Pontuação final", estado["pontos"]),
-                            (245, "Erros cometidos", estado["erros"]),
-                            (300, "Recorde", estado["recorde"]),
-                            (355, "Recomendações erradas da IA", estado["ia_errou"]),
-                            (410, "Vezes que você corrigiu a IA", estado["ia_corrigida"])]:
-        _texto(tela, fontes["normal"], nome, (154, y))
-        _texto(tela, fontes["numero"], valor, (606, y-3), CIANO)
-    _texto(tela, fontes["pequena"], "Supervisão humana faz a diferença.", (154, 486), SUAVE)
-    _texto(tela, fontes["pequena"], estado.get("controles", "Enter: nova partida | Esc: sair"),
-           (154, 510), SUAVE)
+           (112, 94), VERDE if venceu else VERMELHO)
+    for y, nome, valor in [(142, "Pontuação final", estado["pontos"]),
+                            (169, "Erros cometidos", estado["erros"]),
+                            (196, "Recorde", estado["recorde"]),
+                            (223, "Recomendações erradas da IA", estado["ia_errou"]),
+                            (250, "Vezes que você corrigiu a IA", estado["ia_corrigida"])]:
+        _texto(tela, fontes["normal"], nome, (112, y))
+        texto = fontes["normal"].render(str(valor), True, CIANO)
+        tela.blit(texto, texto.get_rect(topright=(686, y)))
+    pygame.draw.line(tela, SUAVE, (112, 283), (686, 283))
+    if not venceu:
+        _texto(tela, fontes["normal"], "ERRO QUE ENCERROU A PARTIDA", (112, 296), AMARELO)
+        y = 328
+        for linha in texto_derrota(estado.get("derrota_detalhe")):
+            y = _linhas(tela, fontes["pequena"], linha, 112, y, 574) + 4
+    _texto(tela, fontes["pequena"], "Supervisão humana faz a diferença.", (112, 508), SUAVE)
+    _texto(tela, fontes["pequena"], estado.get("controles", "Enter: nova partida | M: menu | Esc: sair"),
+           (112, 536), SUAVE)
+
+
+def desenhar_menu(tela, fontes, estado):
+    """Tela inicial para escolher Fases ou Infinito."""
+    desenhar_fundo(tela)
+    escurecer = pygame.Surface((800, 600), pygame.SRCALPHA)
+    escurecer.fill((4, 12, 20, 145))
+    tela.blit(escurecer, (0, 0))
+    _texto(tela, fontes["titulo"], "FÁBRICA 404", (235, 115), TEXTO)
+    _texto(tela, fontes["normal"], "CONTROLE DE QUALIDADE", (290, 153), CIANO)
+    _texto(tela, fontes["pequena"], "Escolha como quer jogar", (310, 224), SUAVE)
+
+    for rect, titulo, detalhe in [
+        ((230, 310, 340, 58), "1  ·  MODO FASES", "Avance por fases com mais produtos e menos tempo."),
+        ((230, 382, 340, 58), "2  ·  MODO INFINITO", "Continue até perder; a velocidade aumenta aos poucos."),
+        ((230, 454, 340, 58), "3  ·  LOJA DE INSPETORES", "Compre e equipe aparências com seu saldo."),
+    ]:
+        _cartao(tela, rect, 238)
+        _texto(tela, fontes["normal"], titulo, (rect[0]+16, rect[1]+7), CIANO)
+        _texto(tela, fontes["rotulo"], detalhe, (rect[0]+16, rect[1]+34), SUAVE)
+
+    saldo = estado.get("perfil", {}).get("saldo", 0)
+    _texto(tela, fontes["pequena"], f"RECORDE  {estado['recorde']}    ·    SALDO  {saldo}", (260, 530), AMARELO)
+    _texto(tela, fontes["rotulo"], "Clique em uma opção ou use 1, 2 e 3 · Esc: sair",
+           (236, 558), SUAVE)
+
+
+def desenhar_loja(tela, fontes, estado):
+    desenhar_fundo(tela)
+    _cartao(tela, (24, 36, 752, 530), 247)
+    _texto(tela, fontes["titulo"], "LOJA DE INSPETORES", (48, 56), CIANO)
+    perfil = estado["perfil"]
+    _texto(tela, fontes["normal"], f"Saldo: {perfil['saldo']} pontos", (48, 96), AMARELO)
+    _texto(tela, fontes["pequena"], "Cada acerto rende 10 ao saldo. Aparências são apenas cosméticas.", (48, 127), SUAVE)
+    for i, item in enumerate(INSPETORES):
+        x = 44 + i * 180
+        rect = pygame.Rect(x, 171, 172, 252)
+        _cartao(tela, rect)
+        selecionado = i == estado.get("loja_selecao", 0)
+        pygame.draw.rect(tela, CIANO if selecionado else SUAVE, rect, 3 if selecionado else 1)
+        arte = _inspetor_pronto(item["id"])
+        if arte is not None:
+            tela.blit(arte, arte.get_rect(midbottom=(x+86, 321)))
+        else:
+            pygame.draw.rect(tela, item["cor"] or CIANO, (x+68, 235, 36, 64))
+            pygame.draw.rect(tela, AMARELO, (x+64, 221, 44, 14))
+        _texto(tela, fontes["normal"], item["nome"], (x+12, 333))
+        preco = f"Preço: {item['preco']} pontos" if item["preco"] else "Grátis"
+        _texto(tela, fontes["pequena"], preco, (x+12, 362), SUAVE)
+        status = ("EQUIPADO" if perfil["equipado"] == item["id"] else
+                  "COMPRADO" if item["id"] in perfil["comprados"] else "BLOQUEADO")
+        _texto(tela, fontes["pequena"], status, (x+12, 390), VERDE if status != "BLOQUEADO" else AMARELO)
+    _linhas(tela, fontes["normal"], estado.get("loja_mensagem", ""), 48, 439, 704, CIANO)
+    _texto(tela, fontes["pequena"], estado.get("aviso_carteira", ""), (48, 492), AMARELO)
+    _texto(tela, fontes["pequena"], "Setas: escolher | Enter: comprar/equipar | Esc ou M: voltar ao menu",
+           (48, 530), SUAVE)
+
+
+def desenhar_fase_concluida(tela, fontes, estado):
+    """Resumo entre fases e indicação do desafio seguinte."""
+    desenhar_fundo(tela)
+    desenhar_hud(tela, fontes, estado)
+    _cartao(tela, (145, 190, 510, 225), 242)
+    _texto(tela, fontes["titulo"], f"FASE {estado['fase_numero']} CONCLUÍDA", (192, 222), VERDE)
+    proxima = estado["fase_numero"] + 1
+    total = total_da_fase(proxima)
+    nivel_atual = estado.get("nivel_dificuldade", 0)
+    nivel_proximo = max(0, (proxima - 1) // 2)
+    _texto(tela, fontes["normal"], f"Próxima fase: {proxima}  ·  {total} produtos",
+           (192, 282), TEXTO)
+    if nivel_proximo > nivel_atual:
+        aviso = "A dificuldade vai aumentar. Fique atento ao tempo e à velocidade."
+    else:
+        aviso = "A quantidade aumenta; a dificuldade permanece neste nível."
+    _linhas(tela, fontes["pequena"], aviso, 192, 319, 410, SUAVE)
+    _texto(tela, fontes["pequena"], estado.get("controles", "Enter: próxima fase"),
+           (192, 382), CIANO)
 
 
 def desenhar_rodape(tela, fontes, estado, portas):
     _cartao(tela, (0, 574, 800, 26), 228)
-    texto = "Inspeção ocupada · porta fechada" if "fechada" in portas else "Inspeção livre · portas abertas"
+    ocupadas = sum(porta == "fechada" for porta in portas)
+    texto = f"{ocupadas} esteira(s) com produto na zona" if ocupadas else "Inspeção livre · portas abertas"
     _texto(tela, fontes["pequena"], texto, (12, 577), AMARELO if "fechada" in portas else CIANO)
+    identificacao = (f"FASE {estado['fase_numero']}" if estado.get("modo") != MODO_INFINITO
+                    else "MODO INFINITO")
+    _texto(tela, fontes["rotulo"], identificacao, (290, 581), CIANO)
     controles = estado.get("controles", "Ciano: livre · Âmbar: ocupada")
     _texto(tela, fontes["pequena"], controles, (460, 577), SUAVE)
 
 
 def _desenhar_quadro(tela, interface, fontes, estado, zona, rect_produto, tempo_ms):
+    if estado["fase"] == FASE_LOJA:
+        desenhar_loja(interface, fontes, estado)
+        return
+    if estado["fase"] == FASE_MENU:
+        desenhar_menu(interface, fontes, estado)
+        return
+    if estado["fase"] == FASE_CONCLUIDA:
+        desenhar_fase_concluida(interface, fontes, estado)
+        return
     if estado["fase"] == FASE_FIM:
         desenhar_fundo(tela)
         desenhar_hud(interface, fontes, estado)
         desenhar_tela_fim(interface, fontes, estado)
         return
-    produto = None
-    if 0 <= estado["indice"] < len(estado["produtos"]):
-        produto = estado["produtos"][estado["indice"]]
-    portas = estados_portas_inspecao(produto, rect_produto, zona)
-    faixa = produto["faixa"] if produto is not None and rect_produto is not None else None
+    ativos = estado.get("produtos_ativos", [])
+    renderizaveis = [(ativo["produto"], rect_produto_ativo(ativo)) for ativo in ativos]
+    produto_atual = next((p for p, rect in renderizaveis
+                         if p["faixa"] == estado["faixa_inspetor"]
+                         and rect.colliderect(zona_da_faixa(zona, p["faixa"]))), None)
+    portas = estados_portas_inspecao(renderizaveis, None, zona)
+    faixa = estado["faixa_inspetor"]
     desenhar_cenario(tela, zona, portas, faixa, tempo_ms, estado["fase"] == FASE_JOGANDO)
-    if produto is not None:
-        if rect_produto is not None:
-            if portas[produto["faixa"]] == "fechada":
-                pygame.draw.rect(tela, (49, 129, 140), rect_produto.inflate(6, 6), 1, border_radius=3)
-            desenhar_produto(tela, rect_produto, produto)
-            if rect_produto.top < Y_PASSAGEM_PORTA:
-                # O produto passa por trás da travessa, sem ser pintado sobre ela.
-                desenhar_portas(tela, portas)
-    desenhar_inspetor(tela, estado["faixa_inspetor"])
+    for produto, rect in renderizaveis:
+        ativo = next(item for item in ativos if item["produto"] is produto)
+        prazo = ativo["tempo_decisao"] if ativo["chegou"] else ativo["tempo_chegada"]
+        limite = estado.get("tempo_decisao_base", 4.0) if ativo["chegou"] else 2.0
+        largura_barra = max(18, rect.width)
+        x_barra = rect.centerx-largura_barra//2
+        y_barra = rect.top-8
+        if rect.colliderect(zona_da_faixa(zona, produto["faixa"])):
+            pygame.draw.rect(tela, (12, 20, 29), (x_barra, y_barra, largura_barra, 5))
+            pygame.draw.rect(tela, AMARELO if not ativo["chegou"] else CIANO,
+                             (x_barra, y_barra, round(largura_barra*max(0, min(1, prazo/max(.01, limite)))), 5))
+        if portas[produto["faixa"]] == "fechada":
+            pygame.draw.rect(tela, (49, 129, 140), rect.inflate(6, 6), 1, border_radius=3)
+        desenhar_produto(tela, rect, produto)
+        if rect.top < Y_PASSAGEM_PORTA:
+            # O produto passa por trás da travessa, sem ser pintado sobre ela.
+            desenhar_portas(tela, portas)
+    desenhar_inspetor(tela, estado["faixa_inspetor"], estado.get("perfil", {}).get("equipado", "padrao"))
     # UI por último: mesma organização em todas as resoluções.
     desenhar_hud(interface, fontes, estado)
-    if produto is not None:
-        desenhar_painel(interface, fontes, produto)
+    if produto_atual is not None:
+        ativo = next(item for item in ativos if item["produto"] is produto_atual)
+        exibicao = dict(produto_atual)
+        exibicao["_tempo_restante"] = (ativo["tempo_decisao"] if ativo["chegou"]
+                                        else ativo["tempo_chegada"])
+        desenhar_painel(interface, fontes, exibicao)
+    else:
+        desenhar_painel_vazio(interface, fontes)
     desenhar_rodape(interface, fontes, estado, portas)
-    if estado["fase"] == FASE_FEEDBACK and estado["resultado"] is not None and produto is not None:
-        desenhar_feedback(interface, fontes, linhas_feedback(produto, estado["resultado"]))
+    mensagem = estado.get("feedback_mensagem")
+    if mensagem:
+        cor = VERDE if "correta" in mensagem else AMARELO if "Tempo esgotado" in mensagem else VERMELHO
+        _cartao(interface, (248, 534, 304, 30), 232)
+        texto = fontes["pequena"].render(mensagem, True, cor)
+        interface.blit(texto, texto.get_rect(center=(400, 549)))
+    if estado.get("aviso_carteira"):
+        _cartao(interface, (12, 502, 776, 26))
+        _texto(interface, fontes["pequena"], estado["aviso_carteira"], (24, 505), AMARELO)
 
 
 def desenhar_jogo(tela, fontes, estado, zona, rect_produto, tempo_ms=None):
@@ -354,6 +527,14 @@ def desenhar_jogo(tela, fontes, estado, zona, rect_produto, tempo_ms=None):
     tempo_ms = pygame.time.get_ticks() if tempo_ms is None else tempo_ms
     if tela.get_size() == (800, 600):
         _desenhar_quadro(tela, tela, fontes, estado, zona, rect_produto, tempo_ms)
+        return
+    if estado["fase"] in (FASE_MENU, FASE_CONCLUIDA, FASE_LOJA):
+        cena = pygame.Surface((800, 600))
+        _desenhar_quadro(cena, cena, fontes, estado, zona, rect_produto, tempo_ms)
+        escala = min(tela.get_width()/800, tela.get_height()/600)
+        cena = pygame.transform.scale(cena, (round(800*escala), round(600*escala)))
+        tela.fill(FUNDO)
+        tela.blit(cena, cena.get_rect(center=tela.get_rect().center))
         return
     cena = pygame.Surface((800, 600))
     interface = pygame.Surface((800, 600), pygame.SRCALPHA)
@@ -370,7 +551,7 @@ def desenhar_jogo(tela, fontes, estado, zona, rect_produto, tempo_ms=None):
 
     if estado["fase"] == FASE_FIM:
         colocar_area((0, 0, 800, 62), "midtop", (tela.get_width()//2, 0))
-        colocar_area((130, 100, 540, 430), "center", tela.get_rect().center)
+        colocar_area((90, 78, 620, 484), "center", tela.get_rect().center)
     else:
         colocar_area((0, 0, 800, 240), "midtop", (tela.get_width()//2, 0))
         colocar_area((0, 574, 800, 26), "midbottom", (tela.get_width()//2, tela.get_height()))

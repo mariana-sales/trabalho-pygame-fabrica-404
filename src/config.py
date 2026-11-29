@@ -10,6 +10,7 @@ PRETO = (0, 0, 0)
 CINZA = (212,212,212)
 
 CAMINHO_RECORDE = "data/recorde.txt"
+CAMINHO_PERFIL = "data/inspetores.json"
 CAMINHO_SPRITES = "assets/imagens/spritesheet.bmp"
 
 
@@ -26,8 +27,32 @@ TEMPO_DECISAO = 4.0
 FASE_JOGANDO = "jogando"
 FASE_FEEDBACK = "feedback"
 FASE_FIM = "fim"
+FASE_MENU = "menu"
+FASE_LOJA = "loja"
+FASE_CONCLUIDA = "fase_concluida"
 
-NOMES_PRODUTOS = ["Caixa", "Pacote", "Garrafa", "Lata", "Frasco"]
+MODO_FASES = "fases"
+MODO_INFINITO = "infinito"
+
+# Progressão: 10, 15, 15, 20, 20... e dificuldade maior nas fases 3, 5, 7...
+TEMPO_DECISAO_MINIMO = 1.6
+REDUCAO_TEMPO_POR_DIFICULDADE = 0.35
+ACRESCIMO_VELOCIDADE_POR_DIFICULDADE = 0.18
+INTERVALO_DIFICULDADE_INFINITO_MIN = 5
+INTERVALO_DIFICULDADE_INFINITO_MAX = 8
+
+# Fonte única para geração e desenho: cada tipo possui uma arte distinta.
+SPRITES_PRODUTOS = {
+    "Caixa": "produto_caixa.png",
+    "Pacote": "produto_pacote.png",
+    "Garrafa": "produto_garrafa.png",
+    "Lata": "produto_lata.png",
+    "Frasco": "produto_frasco.png",
+    "Peça mecânica": "produto_peca_mecanica.png",
+    "Bobina": "produto_bobina.png",
+    "Bateria": "produto_bateria.png",
+}
+NOMES_PRODUTOS = list(SPRITES_PRODUTOS)
 
 DEFEITOS = {
     "embalagem_danificada": "Embalagem amassada",
@@ -49,6 +74,8 @@ Y_INSPETOR = 568
 ALTURA_INSPETOR = 132
 VELOCIDADE_ESTEIRA = 1.7        # pixels por quadro
 DURACAO_FEEDBACK = 120          # quadros (2 s a 60 FPS)
+INTERVALO_CHEGADA_PRODUTOS = 1.8  # segundos entre produtos liberados nas esteiras
+DURACAO_MENSAGEM_RESULTADO = 1.2  # feedback visual sem pausar os outros produtos
 
 # Novas cores (Kauan define; estes são valores de partida)
 COR_ESTEIRA = (71, 85, 105)
