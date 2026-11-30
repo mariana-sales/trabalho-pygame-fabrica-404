@@ -106,13 +106,13 @@ Todos os erros da partida aparecem em ordem, um por página, com produto, fase, 
 
 **Escopo:**
 
-O escopo mínimo previsto foi cumprido e ampliado. A versão entregue tem: tela com esteiras de três faixas e zona de inspeção; inspetor controlado pelo teclado; vários produtos com prazos individuais; recomendação simulada da IA que erra em parte dos produtos; decisão com as teclas A e R; mensagem de resultado e histórico de todos os erros; pontuação, contador de erros e avanço na tela; modos Fases e Infinito; recorde salvo em arquivo; menu inicial; loja de inspetores com carteira persistente; e imagens geradas com auxílio de IA. A versão não tem efeitos sonoros.
+O escopo mínimo previsto foi cumprido e ampliado. A versão entregue tem: tela com esteiras de três faixas e zona de inspeção; inspetor controlado pelo teclado; vários produtos com prazos individuais; recomendação simulada da IA que erra em parte dos produtos; decisão com as teclas A e R; mensagem de resultado e histórico de todos os erros; pontuação, contador de erros e avanço na tela; modos Fases e Infinito; recorde salvo em arquivo; menu inicial; loja de inspetores com carteira persistente; imagens geradas com auxílio de IA; e áudio, com música de fundo e efeitos sonoros de clique de menu, acerto e erro.
 
 ## 14. Possíveis melhorias, caso haja tempo
 
 - Melhoria 1: IA com viés, que ignora um tipo de defeito, gerando erros com um padrão que o jogador pode aprender a reconhecer. Não implementada; continua como possibilidade futura.
 - Melhoria 2: Mais tipos de produtos e dificuldade crescente. Implementada: oito tipos de produto e progressão de dificuldade nos dois modos. Não há novos tipos de defeito (continuam três) nem defeitos visuais específicos nos sprites.
-- Melhoria 3: Menu inicial, efeitos sonoros e ranking das melhores pontuações. O menu inicial foi implementado; efeitos sonoros e ranking não foram.
+- Melhoria 3: Menu inicial, efeitos sonoros e ranking das melhores pontuações. O menu inicial e os efeitos sonoros foram implementados; o ranking não foi.
 
 ## 14. Possíveis melhorias, caso haja tempo
 
@@ -120,12 +120,12 @@ O escopo mínimo previsto foi cumprido e ampliado. A versão entregue tem: tela 
 
 - Melhoria 1: IA com viés, que ignora um tipo de defeito, gerando erros com um padrão que o jogador pode aprender a reconhecer. **Não implementada.**
 - Melhoria 2: Mais tipos de produtos e defeitos, com velocidade da esteira e dificuldade crescentes. **Implementada em parte:** são oito tipos de produto e a dificuldade cresce nos dois modos (esteira mais rápida, prazos e intervalos menores). Os defeitos continuam sendo três.
-- Melhoria 3: Menu inicial com instruções, efeitos sonoros e ranking das melhores pontuações. **Implementada em parte:** o menu inicial existe (com Fases, Infinito e Loja, e os controles aparecem no rodapé durante o jogo). Efeitos sonoros e ranking não foram implementados.
+- Melhoria 3: Menu inicial com instruções, efeitos sonoros e ranking das melhores pontuações. **Implementada em parte:** o menu inicial existe (com Fases, Infinito e Loja, e os controles aparecem no rodapé durante o jogo). Os efeitos sonoros foram implementados com música de fundo e sons de clique de menu, de acerto e de erro; não há som de produto criado. O ranking não foi implementado.
 
 **Melhorias futuras:**
 
 - IA com viés identificável, para que o jogador aprenda a reconhecer o padrão de erro.
-- Efeitos sonoros: música de fundo e sons de seleção no menu, de produto criado, de acerto e de erro.
+- Mais sons: um efeito para a criação de cada produto e outros eventos do jogo (música de fundo e sons de menu, acerto e erro já existem).
 - Ranking das melhores pontuações.
 - Mais tipos de defeito e defeitos visuais específicos nos sprites dos produtos.
 - Mais testes automatizados, cobrindo a loja, o histórico de erros, a progressão do modo Infinito e os valores de ritmo.
@@ -143,6 +143,7 @@ O código segue o template da disciplina, com as responsabilidades divididas em 
 - `src/interface.py`: geometria compartilhada entre desenho e cliques.
 - `src/loja.py`: catálogo de inspetores, compras e carteira persistente.
 - `src/dados.py`: leitura e gravação do recorde.
+- `src/audio.py`: música de fundo e efeitos sonoros, com fila para que acerto e erro não se sobreponham.
 - `src/previa.py`: prévia visual independente, com dados fictícios.
 - `tests/`: testes automatizados com pytest.
 
@@ -164,13 +165,13 @@ Detalhes em [data/README.md](../data/README.md).
 
 ## 18. Testes e validação
 
-Os testes automatizados usam pytest, e na última execução passaram os 109 testes. Cobrem as regras (resposta correta, pontuação, erros, sorteio da IA), o transporte a 30, 60 e 144 FPS, as portas e a zona, a decisão só na zona e na faixa certa, a mensagem de resultado, a fase concluída, a derrota no 3º erro, o início dos dois modos, a persistência do recorde e um ciclo completo pelo loop real com teclas simuladas.
+Os testes automatizados usam pytest, e na última execução passaram os 137 testes. Cobrem as regras (resposta correta, pontuação, erros, sorteio da IA), o transporte a 30, 60 e 144 FPS, as portas e a zona, a decisão só na zona e na faixa certa, a mensagem de resultado, a fase concluída, a derrota no 3º erro, o início dos dois modos, a persistência do recorde um ciclo completo pelo loop real com teclas simuladas e o áudio (arquivos, fila dos efeitos e pontos em que cada som toca, com um mixer simulado).
 
-Não têm testes automatizados: loja e perfil, histórico de erros, a progressão do modo Infinito e os valores de ritmo. Essas partes e a jogabilidade foram validadas jogando pelos autores. O resultado e o roteiro estão em [tests/README.md](../tests/README.md).
+Não têm testes automatizados: loja e perfil, histórico de erros, a progressão do modo Infinito e os valores de ritmo e o som real nas caixas. Essas partes e a jogabilidade foram validadas jogando pelos autores. O resultado e o roteiro estão em [tests/README.md](../tests/README.md).
 
 ## 19. Recursos utilizados
 
-Python e Pygame, a partir do template oficial da disciplina, e pytest nos testes. As fontes vêm das fontes do sistema, obtidas pelo Pygame. As artes do jogo (cenário, esteiras, portas, zona, inspetores e produtos) foram geradas com auxílio de inteligência artificial e ficam em `assets/imagens/`. O jogo ainda não tem efeitos sonoros. Os recursos externos são identificados no `README.md`.
+Python e Pygame, a partir do template oficial da disciplina, e pytest nos testes. As fontes vêm das fontes do sistema, obtidas pelo Pygame. As artes do jogo (cenário, esteiras, portas, zona, inspetores e produtos) foram geradas com auxílio de inteligência artificial e ficam em `assets/imagens/`. A música de fundo e os efeitos sonoros vêm de terceiros e ficam em `assets/sons/`; a origem e as licenças estão em `assets/sons/README.md`. Os recursos externos são identificados no `README.md`.
 
 ## 20. Originalidade e autoria
 

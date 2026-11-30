@@ -12,6 +12,14 @@ CINZA = (212,212,212)
 CAMINHO_RECORDE = "data/recorde.txt"
 CAMINHO_PERFIL = "data/inspetores.json"
 
+# --- Áudio ---
+CAMINHO_MUSICA_FUNDO = "assets/sons/musica/musica_fundo.ogg"
+CAMINHO_SOM_CLIQUE = "assets/sons/efeitos/clique_menu.mp3"
+CAMINHO_SOM_CORRETO = "assets/sons/efeitos/decisao_correta.mp3"
+CAMINHO_SOM_INCORRETO = "assets/sons/efeitos/decisao_incorreta.mp3"
+VOLUME_MUSICA = 0.4    # de 0.0 a 1.0
+VOLUME_EFEITOS = 0.7   # de 0.0 a 1.0
+
 
 # --- Regras ---  (Mariana)
 NUM_FAIXAS = 3

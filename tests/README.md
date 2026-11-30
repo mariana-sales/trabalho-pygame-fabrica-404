@@ -15,7 +15,7 @@ Na prévia independente, Espaço alterna exemplos; ela não grava recorde.
 
 ## Resultado dos testes
 
-Na última execução, `python -m pytest` passou com 109 testes, sem falhas e sem
+Na última execução, `python -m pytest` passou com 137 testes, sem falhas e sem
 xfail. Os testes cobrem o fluxo de produtos em paralelo (`produtos_ativos`).
 
 - test_logica.py: movimento, sorteio 10/5/4, decisões, pontuação, contadores,
@@ -27,6 +27,11 @@ xfail. Os testes cobrem o fluxo de produtos em paralelo (`produtos_ativos`).
 - test_transporte.py: velocidade a 30/60/144 FPS, escala gradual, parada, portas,
   decisão só na zona e na faixa certa, partida completa (fase concluída com 10
   acertos e derrota com 3 erros) sem repetir decisões.
+- test_audio.py: arquivos de áudio presentes, música em loop, arquivo ou mixer
+  ausente sem erro, clique que não espera os efeitos de decisão, fila que toca
+  acerto e erro um de cada vez, e os pontos de acionamento em `jogo.py` (menu
+  por teclado e mouse, sem som ao navegar ou dentro da loja, acerto, erro e
+  prazo expirado). Usa um mixer simulado, sem depender de placa de som.
 - test_integracao.py: decisão na primeira colisão com porta já fechada,
   duração da mensagem de resultado a 30/60/144 FPS, derrota no décimo produto,
   persistência do recorde após nova sessão e pontuação menor, textos dentro do
@@ -51,6 +56,8 @@ Não têm testes automatizados:
   infinitos);
 - os valores de ritmo: prazos de chegada e de decisão, intervalo entre produtos,
   dificuldade por nível e quantidade de produtos por fase;
+- o som real nas caixas: volume, equilíbrio entre música e efeitos e carregamento
+  dos `.mp3` e `.ogg` no dispositivo de áudio (os testes usam um mixer simulado);
 
 ## Validação manual
 
@@ -70,6 +77,10 @@ pelos autores, seguindo este roteiro:
   inspetor equipado na partida e saldo mantido ao reabrir o jogo.
 - Saída: Esc no menu, na partida e nas telas finais fecha o jogo; na loja volta
   ao menu; fechar a janela salva o saldo sem erro.
+- Áudio: música em loop desde o menu; clique ao selecionar cada opção do menu,
+  sem som ao navegar com as setas nem dentro da loja; som de acerto, de erro e
+  de prazo expirado; várias decisões quase juntas tocam uma de cada vez; o jogo
+  funciona normalmente sem dispositivo de áudio.
 - Aparência: nenhum texto cortado nas telas e prévias (`python -m src.previa`)
   coerentes com o jogo.
 
@@ -90,7 +101,11 @@ pelos autores, seguindo este roteiro:
 - O recorde é salvo ao fim da partida ou ao concluir a fase, se a pontuação
   superar o valor carregado. O caminho parte da raiz do projeto; a pasta é
   criada se necessário.
-- pygame.quit é garantido por try/finally.
+- pygame.quit é garantido por try/finally, e o áudio é encerrado antes dele.
+- tocar_decisao é chamado em finalizar_produto, então acerto, erro e prazo
+  expirado têm um único ponto de som; tocar_clique é chamado em
+  ativar_opcao_menu. Os efeitos de decisão esperam o anterior terminar; clique
+  e música não esperam. Sem mixer ou arquivo, as funções de áudio não fazem nada.
 
 ## Transporte, portas e zona
 

@@ -14,8 +14,8 @@ Um jogo arcade em que o jogador é um inspetor humano que revisa as recomendaç�
 ## Estrutura do projeto
 
 - `main.py`: ponto de entrada da aplicação.
-- `src/`: código-fonte principal do jogo (loop, regras, desenho, loja e dados). Veja [src/README.md](src/README.md).
-- `assets/`: artes do jogo em `imagens/`; as pastas `fontes/` e `sons/` ainda só têm um README.
+- `src/`: código-fonte principal do jogo (loop, regras, desenho, áudio, loja e dados). Veja [src/README.md](src/README.md).
+- `assets/`: artes do jogo em `imagens/` e músicas e efeitos sonoros em `sons/`. Veja [assets/sons/README.md](assets/sons/README.md).
 - `data/`: arquivos persistentes (recorde e carteira de inspetores).
 - `tests/`: testes unitários com `pytest`. Veja [tests/README.md](tests/README.md).
 - `docs/`: documentação do projeto, incluindo a proposta e o balanceamento.
@@ -111,6 +111,17 @@ informativo mantém o produto visível e a partida continua; ele não indica def
 O feedback de cada inspeção é breve e não bloqueia as decisões ou o movimento dos produtos. Nos menus e resultados, as setas navegam pela interface.
 O recorde é salvo ao terminar a partida ou ao concluir uma fase, apenas se superar o valor anterior.
 
+## Áudio
+
+O jogo tem música de fundo e três efeitos sonoros:
+
+- **Música de fundo:** toca em loop do início ao fim do jogo, inclusive no menu, na loja e na tela final.
+- **Clique de menu:** toca quando uma opção do menu inicial é de fato selecionada (clique, `Enter` ou atalhos `1`, `2`, `3`/`L`), inclusive ao abrir a loja. Mover o destaque com as setas, passar o mouse e navegar dentro da loja não tocam o som.
+- **Acerto e erro:** tocam quando o produto é finalizado. O prazo expirado conta como erro e toca o som de erro.
+- Os efeitos de acerto e erro nunca se sobrepõem: se vários produtos forem finalizados quase juntos (por exemplo, prazos expirando no mesmo quadro), cada som espera o anterior terminar. A música e o clique de menu não esperam.
+
+Se o dispositivo de áudio ou algum arquivo não estiver disponível, o jogo continua normalmente, sem som. Os caminhos e os volumes ficam em `src/config.py`, e a lógica em `src/audio.py`.
+
 ## Como executar o projeto
 
 ```bash
@@ -151,15 +162,18 @@ Nela, Espaço alterna os exemplos e Esc sai; a janela pode ser redimensionada.
 
 ## Validação
 
-Na última execução, `python -m pytest` passou com **109 testes**. Eles cobrem
+Na última execução, `python -m pytest` passou com **137 testes**. Eles cobrem
 transporte a 30/60/144 FPS, portas e zona, decisão só na zona e na faixa certa,
 mensagem de resultado, fase concluída, derrota no 3º erro, início dos modos
 Fases e Infinito, persistência do recorde e um ciclo completo pelo loop real
 (menu, fase concluída, próxima fase e derrota) com teclas simuladas e SDL sem
-janela. Os testes de desenho cobrem outras resoluções.
+janela. Os testes de desenho cobrem outras resoluções. Os testes de áudio usam
+um mixer simulado e cobrem os arquivos, a fila dos efeitos de decisão e os
+pontos em que cada som é acionado.
 
 Não têm testes automatizados: loja e perfil, histórico de erros, a progressão
-do modo Infinito e os valores de ritmo. Essas partes foram validadas jogando
+do modo Infinito, os valores de ritmo e o som que sai de fato nas caixas (volume
+e qualidade). Essas partes foram validadas jogando
 pelos autores, com o roteiro de [tests/README.md](tests/README.md#validação-manual).
 
 ## Recursos externos utilizados
@@ -167,4 +181,5 @@ pelos autores, com o roteiro de [tests/README.md](tests/README.md#validação-ma
 - **Python e Pygame:** execução e desenho do jogo (`requirements.txt`). `pytest` é usado nos testes.
 - **Fontes:** obtidas pelo Pygame a partir das fontes do sistema (Segoe UI, quando disponível); nenhum arquivo de fonte é distribuído.
 - **Artes:** todas as imagens do jogo foram geradas com auxílio de inteligência artificial. Ficam em `assets/imagens/`: `fabrica404/` (fundo, portas, zonas e inspetor), `fabrica404_v2/` (esteiras e produtos) e `inspetores/` (retratos e sprites de costas da loja).
-- **Sons:** o jogo ainda não tem efeitos sonoros.
+- **Música de fundo:** "Arcade Puzzler" (loop), de Eric Matyas ([soundimage.org](https://www.soundimage.org)), obtida em [OpenGameArt](https://opengameart.org/content/arcade-puzzler-looping). Uso com crédito ao autor.
+- **Efeitos sonoros:** clique de menu, acerto e erro vêm de um pacote do [OpenGameArt](https://opengameart.org/node/165875), sem direitos reservados e sem necessidade de crédito. Os arquivos foram apenas renomeados, sem edição. Detalhes em [assets/sons/README.md](assets/sons/README.md).

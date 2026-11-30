@@ -6,7 +6,8 @@ Esta pasta centraliza os recursos visuais e sonoros do jogo.
 
 - `imagens/`: artes do jogo (cenário, esteiras, portas, zonas de inspeção,
   inspetores e produtos). Veja [imagens/README.md](imagens/README.md).
-- `sons/`: reservada para efeitos sonoros e músicas. O jogo ainda não tem sons.
+- `sons/`: música de fundo (`musica/`) e efeitos sonoros (`efeitos/`). Veja
+  [sons/README.md](sons/README.md).
 
 O jogo não usa arquivos de fonte: os textos usam fontes do sistema, obtidas
 pelo Pygame.
@@ -23,6 +24,9 @@ ajustadas para o jogo. Os prompts usados ficam junto de cada grupo de artes:
   (`prompts.json` e `geracao.json`).
 - `imagens/inspetores/`: retratos e sprites de costas dos inspetores da loja
   (`prompts.json` e `prompts-personagens-pdf.json`).
+
+Os sons são de terceiros; a origem e as licenças ficam em
+[sons/README.md](sons/README.md).
 
 ## Boas práticas
 

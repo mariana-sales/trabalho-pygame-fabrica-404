@@ -43,6 +43,8 @@ from src.funcoes import (
 )
 
 from src.desenho import criar_fontes, desenhar_jogo
+from src.audio import (iniciar_audio, encerrar_audio, atualizar_audio,
+                       tocar_clique, tocar_decisao)
 from src.dados import carregar_recorde, salvar_recorde
 from src.loja import (INSPETORES, carregar_perfil, abrir_loja, comprar_ou_equipar,
                       creditar_acerto, persistir_carteira, mudar_pagina_loja,
@@ -86,6 +88,8 @@ def finalizar_produto(estado, ativo, resultado):
         # Este é o único ponto de registro: tanto a escolha quanto a expiração
         # passam pela guarda acima e removem o produto ativo ao finalizar.
         registrar_erro(estado, ativo, resultado)
+    # Acerto, erro e prazo expirado passam por aqui, então o som sai num só lugar.
+    tocar_decisao(resultado["jogador_acertou"])
     estado["resultado"] = resultado
     estado["produto_feedback"] = produto
     estado["feedback_mensagem"] = (
@@ -108,6 +112,7 @@ def finalizar_produto(estado, ativo, resultado):
 
 
 def ativar_opcao_menu(estado, indice):
+    tocar_clique()
     estado["menu_selecao"] = indice
     modo = MENU_OPCOES[indice][0]
     if modo == FASE_LOJA:
@@ -289,6 +294,7 @@ def executar_jogo():
     try:
         tela = pygame.display.set_mode((LARGURA_TELA, ALTURA_TELA))
         pygame.display.set_caption(TITULO_JOGO)
+        iniciar_audio()
         relogio = pygame.time.Clock()
         fontes = criar_fontes()
         zona = criar_zona()
@@ -302,6 +308,7 @@ def executar_jogo():
                 persistir_carteira(estado)
                 break
             atualizar(estado, caminho, zona, delta_s)
+            atualizar_audio()
             if estado["fase"] == FASE_MENU:
                 estado["controles"] = "Setas: escolher | Enter: abrir | 1: Fases | 2: Infinito | 3: Loja"
             elif estado["fase"] == FASE_LOJA:
@@ -316,6 +323,7 @@ def executar_jogo():
             desenhar_jogo(tela, fontes, estado, zona, rect_do_produto(estado))
             pygame.display.flip()
     finally:
+        encerrar_audio()
         pygame.quit()
 
 
