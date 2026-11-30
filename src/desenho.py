@@ -34,7 +34,10 @@ def criar_fontes():
             "normal": pygame.font.SysFont("segoeui", 17),
             "pequena": pygame.font.SysFont("segoeui", 14),
             "rotulo": pygame.font.SysFont("segoeui", 12),
-            "numero": pygame.font.SysFont("segoeui", 22, bold=True)}
+            "numero": pygame.font.SysFont("segoeui", 22, bold=True),
+            "menu_titulo": pygame.font.SysFont("consolas,dejavusansmono,monospace", 46, bold=True),
+            "menu_opcao": pygame.font.SysFont("consolas,dejavusansmono,monospace", 28, bold=True),
+            "menu_detalhe": pygame.font.SysFont("consolas,dejavusansmono,monospace", 14)}
 
 
 @lru_cache(maxsize=48)
@@ -408,6 +411,42 @@ def _texto_central(tela, fonte, texto, centro, cor=TEXTO, largura=None):
     tela.blit(imagem, imagem.get_rect(center=centro))
 
 
+@lru_cache(maxsize=64)
+def _imagem_holograma(fonte, texto, largura, destaque=False, espacamento=2):
+    """Letras de terminal com halo e varredura discretos, calculadas uma vez."""
+    glifos = [fonte.render(letra, True, (220, 255, 255) if destaque else (105, 225, 245))
+              for letra in texto]
+    w = sum(glifo.get_width() for glifo in glifos) + espacamento * max(0, len(glifos)-1)
+    letras = pygame.Surface((max(1, w), fonte.get_height()), pygame.SRCALPHA)
+    x = 0
+    for glifo in glifos:
+        letras.blit(glifo, (x, 0))
+        x += glifo.get_width() + espacamento
+    if letras.get_width() > largura:
+        escala = largura / letras.get_width()
+        letras = pygame.transform.smoothscale(letras, (largura, max(1, round(letras.get_height()*escala))))
+    # A máscara conserva as linhas somente dentro das letras.
+    mascara = pygame.Surface(letras.get_size(), pygame.SRCALPHA)
+    mascara.fill((255, 255, 255, 255))
+    for y in range(3, letras.get_height(), 4):
+        pygame.draw.line(mascara, (145, 215, 235, 220), (0, y), (letras.get_width(), y))
+    letras.blit(mascara, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    imagem = pygame.Surface((letras.get_width()+12, letras.get_height()+12), pygame.SRCALPHA)
+    halo = letras.copy()
+    halo.fill((30, 175, 255, 255), special_flags=pygame.BLEND_RGBA_MULT)
+    for distancia, alfa in ((4, 18), (2, 34), (1, 48)):
+        halo.set_alpha(alfa if destaque else alfa//2)
+        for dx, dy in ((-distancia, 0), (distancia, 0), (0, -distancia), (0, distancia)):
+            imagem.blit(halo, (6+dx, 6+dy))
+    imagem.blit(letras, (6, 6))
+    return imagem
+
+
+def _texto_holograma(tela, fonte, texto, centro, largura, destaque=False, espacamento=2):
+    imagem = _imagem_holograma(fonte, texto, largura, destaque, espacamento)
+    tela.blit(imagem, imagem.get_rect(center=centro))
+
+
 def _painel_industrial(tela, rect, selecionado=False):
     """Moldura chanfrada, parafusos e faixas de segurança do modelo D."""
     rect = pygame.Rect(rect)
@@ -432,25 +471,26 @@ def desenhar_menu(tela, fontes, estado):
     desenhar_fundo(tela)
     # O fundo e o inspetor continuam visíveis no espaço entre os painéis.
     _painel_industrial(tela, (120, 60, 560, 106), True)
-    _texto_central(tela, fontes["titulo"], "FÁBRICA 404", (400, 101))
-    _texto_central(tela, fontes["normal"], "CONTROLE DE QUALIDADE", (400, 132), CIANO)
+    _texto_holograma(tela, fontes["menu_titulo"], "FÁBRICA 404", (400, 99), 490, True, 3)
+    _texto_holograma(tela, fontes["menu_detalhe"], "CONTROLE DE QUALIDADE", (400, 137), 470)
     for indice, (modo, titulo, tecla, rect) in enumerate(MENU_OPCOES):
         x, y, w, h = rect
         selecionado = indice == estado.get("menu_selecao", 1)
         pygame.draw.rect(tela, (29, 43, 53), (x+w//2-10, y+h, 20, 25))
         pygame.draw.rect(tela, (70, 93, 104), (x+w//2-32, y+h+21, 64, 5))
         _painel_industrial(tela, rect, selecionado)
-        _texto_central(tela, fontes["titulo"], titulo, (x+w//2, y+49), CIANO if selecionado else TEXTO)
+        _texto_holograma(tela, fontes["menu_opcao"], titulo, (x+w//2, y+46), w-40, selecionado)
         subtitulo = "SEM LIMITE" if modo == "infinito" else "PROGRESSÃO" if modo == "fases" else "INSPETORES"
-        _texto_central(tela, fontes["rotulo"], subtitulo, (x+w//2, y+78), SUAVE)
-        _texto_central(tela, fontes["rotulo"], f"TECLA {tecla}", (x+w//2, y+98), AMARELO)
-    for rect, rotulo, valor in [((204, 420, 156, 62), "RECORDE", estado["recorde"]),
-                                ((440, 420, 156, 62), "SALDO", estado.get("perfil", {}).get("saldo", 0))]:
+        _texto_holograma(tela, fontes["menu_detalhe"], subtitulo, (x+w//2, y+77), w-40, espacamento=1)
+        _texto_central(tela, fontes["menu_detalhe"], f"[ {tecla} ]", (x+w//2, y+99), CIANO)
+    for rect, rotulo, valor in [((204, 420, 156, 74), "RECORDE", estado["recorde"]),
+                                ((440, 420, 156, 74), "SALDO", estado.get("perfil", {}).get("saldo", 0))]:
         _painel_industrial(tela, rect)
         x, y, w, h = rect
-        _texto_central(tela, fontes["rotulo"], rotulo, (x+w//2, y+20), AMARELO)
-        _texto_central(tela, fontes["numero"], f"{valor:,}".replace(",", "."),
-                       (x+w//2, y+40), TEXTO, w-28)
+        _texto_holograma(tela, fontes["menu_detalhe"], rotulo,
+                         (x+w//2, y+20), w-32, espacamento=2)
+        _texto_holograma(tela, fontes["menu_opcao"], f"{valor:,}".replace(",", "."),
+                         (x+w//2, y+44), w-32, True, espacamento=1)
     desenhar_inspetor(tela, 1, estado.get("perfil", {}).get("equipado", "padrao"))
     _cartao(tela, (0, 574, 800, 26), 245)
     _texto_central(tela, fontes["pequena"],

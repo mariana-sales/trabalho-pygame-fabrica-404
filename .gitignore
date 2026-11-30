@@ -2,6 +2,9 @@
 .pytest_cache/
 .DS_Store
 .venv/
+.venv-menu/
+tmp/python/
+tmp/uv-cache/
 data/inspetores.json
 data/.inspetores-*.tmp
 output/*
