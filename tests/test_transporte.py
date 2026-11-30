@@ -2,11 +2,10 @@
 import copy
 import pygame
 import pytest
-from src.config import (Y_INICIO_ESTEIRA, Y_PARADA_PRODUTO, Y_PASSAGEM_PORTA,
-                        FAIXAS_X, ZONA_Y, ZONA_ALTURA)
-from src.funcoes import criar_estado, resposta_correta
+from src.config import (Y_INICIO_ESTEIRA, Y_PARADA_PRODUTO, Y_PASSAGEM_PORTA, FAIXAS_X, ZONA_Y, ZONA_ALTURA, FASE_CONCLUIDA)
+from src.funcoes import criar_estado, iniciar_fluxo_produtos, resposta_correta
 from src.jogo import atualizar, tentar_decidir, criar_zona, rect_do_produto
-from src.transporte import avancar_transporte, rect_produto
+from src.transporte import avancar_transporte, rect_produto, rect_produto_ativo
 from src.desenho import estados_portas_inspecao, desenhar_esteiras
 
 
@@ -24,6 +23,8 @@ def test_velocidade_independe_do_fps_e_para_sem_ultrapassar(fps):
 def test_trajeto_porta_e_escala_continuos(faixa, tmp_path):
     estado = criar_estado(0)
     estado["produtos"][0]["faixa"] = faixa
+    estado["faixa_inspetor"] = faixa  
+    iniciar_fluxo_produtos(estado)  
     zona = pygame.Rect(0, ZONA_Y, 800, ZONA_ALTURA)
     anterior = rect_produto(estado)
     assert anterior.top == Y_INICIO_ESTEIRA
@@ -47,46 +48,63 @@ def test_trajeto_porta_e_escala_continuos(faixa, tmp_path):
 
 def test_entrada_prematura_ou_faixa_errada_nao_decide(tmp_path):
     estado = criar_estado(0)
-    estado["faixa_inspetor"] = estado["produtos"][0]["faixa"]
+    produto = estado["produtos"][0]
+    estado["faixa_inspetor"] = produto["faixa"]
+    iniciar_fluxo_produtos(estado)  
     zona = criar_zona()
-    tentar_decidir(estado, "aprovar", zona)
-    assert estado["fase"] == "jogando"
-    atualizar(estado, tmp_path / "recorde.txt", zona, 2)
-    estado["faixa_inspetor"] = (estado["faixa_inspetor"] + 1) % 3
-    tentar_decidir(estado, "aprovar", zona)
+    tentar_decidir(estado, "aprovar", zona)  
+    assert estado["resultado"] is None
+    assert len(estado["produtos_ativos"]) == 1
+    atualizar(estado, tmp_path / "recorde.txt", zona, 2)  
+    estado["faixa_inspetor"] = (produto["faixa"] + 1) % 3
+    tentar_decidir(estado, "aprovar", zona)  
     assert estado["resultado"] is None
     assert estado["pontos"] == estado["erros"] == 0
+    assert len(estado["produtos_ativos"]) == 1
+    estado["faixa_inspetor"] = produto["faixa"]
+    tentar_decidir(estado, "aprovar", zona)  
+    assert estado["resultado"] is not None
 
 
-@pytest.mark.parametrize("acertar,desfecho,total", [(True, "vitoria", 10), (False, "derrota", 3)])
-def test_partida_completa_sem_repetir_decisoes(acertar, desfecho, total, tmp_path):
+def decidir_todos_os_produtos(estado, caminho, zona, acertar):
+    """Joga a partida: decide cada produto assim que ele entra na zona de inspeção."""
+    for _ in range(60 * 120):  # Limite de segurança: 2 minutos simulados.
+        if estado["fase"] != "jogando":
+            return
+        for ativo in estado["produtos_ativos"]:
+            produto = ativo["produto"]
+            if rect_produto_ativo(ativo).colliderect(zona):
+                estado["faixa_inspetor"] = produto["faixa"]
+                decisao = resposta_correta(produto)
+                if not acertar:
+                    decisao = "aprovar" if decisao == "rejeitar" else "rejeitar"
+                tentar_decidir(estado, decisao, zona)
+                pontos, erros = estado["pontos"], estado["erros"]
+                tentar_decidir(estado, decisao, zona)  # Repetida: não conta de novo.
+                assert (estado["pontos"], estado["erros"]) == (pontos, erros)
+                break
+        atualizar(estado, caminho, zona, 1/60)
+    pytest.fail("A partida não terminou no tempo esperado")
+
+
+@pytest.mark.parametrize("acertar,fase_final,total", [(True, FASE_CONCLUIDA, 10), (False, "fim", 3)])
+def test_partida_completa_sem_repetir_decisoes(acertar, fase_final, total, tmp_path):
     estado = criar_estado(0)
+    iniciar_fluxo_produtos(estado)
     zona = criar_zona()
     caminho = tmp_path / "dados" / "recorde.txt"
-    for i in range(total):
-        assert estado["indice"] == i
-        assert estado["pos_produto"] == Y_INICIO_ESTEIRA
-        produto = estado["produtos"][i]
-        estado["faixa_inspetor"] = produto["faixa"]
-        atualizar(estado, caminho, zona, 2)
-        decisao = resposta_correta(produto)
-        if not acertar:
-            decisao = "aprovar" if decisao == "rejeitar" else "rejeitar"
-        tentar_decidir(estado, decisao, zona)
-        assert estado["fase"] == "feedback"
-        pontos, erros = estado["pontos"], estado["erros"]
-        tentar_decidir(estado, decisao, zona)
-        atualizar(estado, caminho, zona, 0.5)
-        assert (estado["pontos"], estado["erros"]) == (pontos, erros)
-        atualizar(estado, caminho, zona, 1.5)
-    assert estado["fase"] == "fim"
-    assert estado["desfecho"] == desfecho
+    decidir_todos_os_produtos(estado, caminho, zona, acertar)
+    assert estado["fase"] == fase_final
+    assert estado["produtos_concluidos"] == total
     assert estado["pontos"] == (100 if acertar else 0)
-    assert estado["indice"] == total - 1
-    assert rect_do_produto(estado) is not None
     if acertar:
+        assert estado["desfecho"] is None  # Concluir a fase não é uma vitória final.
         assert estado["ia_errou"] == estado["ia_corrigida"] == 4
         assert caminho.read_text() == "100"
+    else:
+        assert estado["desfecho"] == "derrota"
+        assert estado["erros"] == 3
+    atualizar(estado, caminho, zona, 5)  # Deixa a mensagem de resultado expirar.
     antes = copy.deepcopy(estado)
     tentar_decidir(estado, "aprovar", zona)
     atualizar(estado, caminho, zona, 100)

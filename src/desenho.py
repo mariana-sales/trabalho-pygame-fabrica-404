@@ -597,7 +597,7 @@ def _desenhar_quadro(tela, interface, fontes, estado, zona, rect_produto, tempo_
     desenhar_rodape(interface, fontes, estado, portas)
     mensagem = estado.get("feedback_mensagem")
     if mensagem:
-        cor = VERDE if "correta" in mensagem else AMARELO if "Tempo esgotado" in mensagem else VERMELHO
+        cor = VERDE if mensagem == "Inspeção correta" else AMARELO if "Tempo esgotado" in mensagem else VERMELHO
         _cartao(interface, (248, 534, 304, 30), 232)
         texto = fontes["pequena"].render(mensagem, True, cor)
         interface.blit(texto, texto.get_rect(center=(400, 549)))

@@ -1,16 +1,25 @@
-# Imagens
+# Assets
 
-Pasta destinada a sprites, fundos, icones e outros elementos visuais.
+Esta pasta centraliza os recursos visuais e sonoros do jogo.
 
-## Conteudo atual
+## Organização
 
-- `spritesheet.bmp`: spritesheet base do template.
-- `inspetores/`: retratos de Helena, Caio, Lívia, Bruno, Davi, Yasmin, Rafael,
-  Aurora e GOAT para a loja; os cinco últimos têm sprites próprios de costas.
-  Consulte `inspetores/README.md` para correspondência, referências e geração.
+- `imagens/`: artes do jogo (cenário, esteiras, portas, zonas de inspeção,
+  inspetores e produtos). Veja [imagens/README.md](imagens/README.md).
+- `sons/`: reservada para efeitos sonoros e músicas. O jogo ainda não tem sons.
 
-## Recomendações
+O jogo não usa arquivos de fonte: os textos usam fontes do sistema, obtidas
+pelo Pygame.
 
-- Separe imagens por tema quando o projeto crescer.
-- Mantenha dimensoes e padroes consistentes para facilitar colisao e animacao.
-- Prefira formatos com transparencia quando necessario (ex.: `.png`).
+## Origem das artes
+
+Todas as imagens do jogo foram geradas com auxílio de inteligência artificial,
+com a ferramenta de geração de imagens integrada, e depois recortadas e
+ajustadas para o jogo. Os prompts usados ficam junto de cada grupo de artes:
+
+- `imagens/fabrica404/`: fundo do cenário (`prompt-fundo.json`).
+- `imagens/fabrica404_v2/`: produtos novos (`prompts-produtos.json`); os demais
+  sprites desta pasta foram gerados na oficina `output/fabrica404-sprites-v2/`
+  (`prompts.json` e `geracao.json`).
+- `imagens/inspetores/`: retratos e sprites de costas dos inspetores da loja
+  (`prompts.json` e `prompts-personagens.json`).

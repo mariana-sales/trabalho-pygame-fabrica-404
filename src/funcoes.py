@@ -8,8 +8,6 @@
 #
 # estado:    fase, produtos, indice, pos_produto, faixa_inspetor, pontos, erros,
 #            ia_errou, ia_corrigida, resultado, frames_feedback, desfecho, recorde
-#            tempo_chegada (segundos restantes), chegou (bool),
-#            tempo_decisao (segundos restantes)
 # historico_erros: snapshots em ordem de conclusão, preservados entre fases
 #                 e reiniciados por iniciar_modo; historico_pagina: índice da página.
 
@@ -204,10 +202,7 @@ def configurar_fase(estado, numero_fase):
     estado["tempo_decisao_base"] = tempo
     estado["multiplicador_velocidade"] = velocidade
     iniciar_fluxo_produtos(estado)
-    estado["tempo_decisao"] = tempo
-    estado["tempo_chegada"] = TEMPO_CHEGADA
     estado["pos_produto"] = Y_INICIO_ESTEIRA
-    estado["chegou"] = False
     estado["resultado"] = None
     estado["desfecho"] = None
     estado["derrota_detalhe"] = None
@@ -231,10 +226,9 @@ def iniciar_modo(estado, modo):
                   produtos=gerar_produtos(TOTAL_PRODUTOS, QTD_DEFEITUOSOS, QTD_ERROS_IA),
                   indice=0, produtos_concluidos=0,
                   tempo_decisao_base=tempo, multiplicador_velocidade=velocidade,
-                  tempo_decisao=tempo, tempo_chegada=TEMPO_CHEGADA,
-                  pos_produto=Y_INICIO_ESTEIRA, chegou=False,
+                  pos_produto=Y_INICIO_ESTEIRA,
                   proximo_aumento=random.randint(INTERVALO_DIFICULDADE_INFINITO_MIN,
-                                                 INTERVALO_DIFICULDADE_INFINITO_MAX))
+                    INTERVALO_DIFICULDADE_INFINITO_MAX))
     iniciar_fluxo_produtos(estado)
 
 
@@ -270,9 +264,6 @@ def criar_estado(recorde):
         "historico_erros": [],
         "historico_pagina": 0,
         "recorde": recorde,
-        "tempo_chegada": TEMPO_CHEGADA,
-        "chegou": False,
-        "tempo_decisao": TEMPO_DECISAO,
         "modo": MODO_FASES,
         "fase_numero": 1,
         "nivel_dificuldade": 0,
@@ -320,20 +311,6 @@ def mover_produto(pos_produto, velocidade, pos_limite):
     """Avança o produto pela esteira sem ultrapassar pos_limite."""
     return min(pos_produto + velocidade, pos_limite)
 
-def contar_prazo_chegada(estado, na_faixa, delta_s):
-    """Conta o prazo para chegar à esteira. Devolve True se o tempo acabou."""
-    if estado["chegou"]:
-        return False
-    if na_faixa:
-        estado["chegou"] = True
-        return False
-    estado["tempo_chegada"] -= delta_s
-    return estado["tempo_chegada"] <= 1e-8
-
-def contar_prazo_decisao(estado, delta_s):
-    """Conta o prazo para aprovar ou rejeitar. Devolve True se o tempo acabou."""
-    estado["tempo_decisao"] -= delta_s
-    return estado["tempo_decisao"] <= 1e-8
 
 def avaliar_decisao(produto, decisao):
     """Compara a decisão (ou None) com a resposta correta e devolve o resultado."""
@@ -371,9 +348,6 @@ def avancar_produto(estado):
     estado["fase"] = FASE_JOGANDO
     estado["resultado"] = None
     estado["frames_feedback"] = 0
-    estado["tempo_chegada"] = TEMPO_CHEGADA
-    estado["chegou"] = False
-    estado["tempo_decisao"] = estado.get("tempo_decisao_base", TEMPO_DECISAO)
 
 
 def partida_perdida(erros, limite_erros):

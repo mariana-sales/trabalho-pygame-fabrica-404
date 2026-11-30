@@ -1,64 +1,38 @@
-# Fábrica 404 — sprites refeitos, versão 2
+# Oficina de sprites v2
 
-Pacote de 17 sprites PNG RGBA separados, gerados com a ferramenta de imagem
-integrada a partir da referência visual fornecida. Perspectiva frontal levemente
-elevada; esteiras convergentes; grafite/aço/ciano; inspetor de costas.
+Pasta de origem das artes da versão 2 do jogo: guarda as imagens geradas com
+auxílio de inteligência artificial, os prompts e o script que as prepara. O jogo
+não lê esta pasta; as artes que ele usa foram copiadas para
+`assets/imagens/fabrica404_v2/`.
 
-## Dimensões dos arquivos prontos para o jogo
+## Conteúdo
 
-| Arquivo em `sprites/` | Dimensões em pixels |
-|---|---|
-| `esteira_central.png` | 167 × 189 |
-| `esteira_direita.png` | 164 × 189 |
-| `esteira_esquerda.png` | 155 × 189 |
-| `inspetor.png` | 46 × 96 |
-| `porta_aberta_central.png` | 104 × 112 |
-| `porta_aberta_direita.png` | 104 × 112 |
-| `porta_aberta_esquerda.png` | 104 × 112 |
-| `porta_fechada_central.png` | 104 × 112 |
-| `porta_fechada_direita.png` | 104 × 112 |
-| `porta_fechada_esquerda.png` | 104 × 112 |
-| `produto_caixa.png` | 46 × 36 |
-| `produto_garrafa.png` | 22 × 48 |
-| `produto_lata.png` | 29 × 40 |
-| `produto_peca_mecanica.png` | 40 × 36 |
-| `zona_inspecao_central.png` | 98 × 16 |
-| `zona_inspecao_direita.png` | 98 × 20 |
-| `zona_inspecao_esquerda.png` | 98 × 19 |
+- `originais/`: as 17 gerações selecionadas, na resolução de origem.
+- `sprites/`: os 17 sprites PNG RGBA recortados e ajustados a partir de
+  `originais/`: três esteiras, seis portas, três zonas de inspeção, o inspetor e
+  quatro produtos (`caixa`, `garrafa`, `lata` e `peca_mecanica`).
+- `prompts.json`: prompts usados para gerar cada arte.
+- `geracao.json`: registro de cada geração (nome e prompt).
+- `layout.json`: posições e ordem das camadas da cena de teste.
+- `preview/`: `cena_800x600.png` (cena de teste montada com os sprites) e
+  `todos_os_sprites.png` (prancha com todos eles).
+- `montar_pacote.py`: recorta e ajusta os sprites a partir de `originais/` e
+  refaz `sprites/`, `preview/` e `layout.json`.
+- `montar_previa.py`: refaz só `preview/cena_800x600.png` a partir de
+  `layout.json` e `sprites/`.
 
-## Prévia e encaixe
+## Uso no jogo
 
-- `preview/cena_800x600.png`: composição de 800 × 600 feita com os PNGs de
-  `sprites/`, fundo azul-marinho, sem interface; área superior livre.
-- `preview/todos_os_sprites.png`: prancha técnica de 1000 × 800 para inspeção.
-- `layout.json`: posições exatas e ordem das camadas da prévia.
-- Cada par de portas usa canvas de 104 × 112 e o mesmo ponto de encaixe:
-  centro inferior. A moldura aberta é compartilhada nos dois estados; apenas
-  as folhas do vão mudam. Não recorte os estados separadamente.
-- As zonas são camadas independentes com centro transparente. Posicione sobre
-  a superfície da esteira, antes dos produtos; nunca sobre os roletes.
-- O inspetor mede menos de 100 pixels de altura na prévia.
+Só a esteira central e os quatro produtos de `sprites/` são usados pelo jogo, e
+estão copiados em `assets/imagens/fabrica404_v2/`. As esteiras laterais, as
+portas, as zonas e o inspetor desta pasta não são usados: o cenário, a porta, a
+zona e o inspetor do jogo ficam em `assets/imagens/fabrica404/`.
 
-## Nitidez, transparência e origem
+## Como refazer
 
-Os arquivos de `sprites/` já estão na escala da prévia. Use `convert_alpha()`
-no Pygame. Para ampliar, use `pygame.transform.scale` em múltiplos inteiros;
-não use `smoothscale`. Não use cor-chave: os PNGs possuem alfa real.
-As margens foram recortadas e os sprites redimensionados por vizinho mais
-próximo. O alfa final foi normalizado para 0/255, eliminando resíduos semitransparentes no centro das zonas e mantendo contornos nítidos.
+Com o Pygame instalado, na raiz desta pasta:
 
-`prompts.json` registra os prompts usados com a ferramenta de imagem integrada.
-`montar_previa.py` reproduz a composição usando exatamente os PNGs separados.
-Os sprites não contêm texto, pontuação ou painéis. A caixa usa somente fita,
-a lata é lisa, a garrafa não tem rótulo e a peça mecânica não tem inscrições.
-
-Para refazer a prévia: `python montar_previa.py` (requer pygame).
-
-## Conferência
-
-- 17 PNGs RGBA com alfa 0/255; sem fundo embutido.
-- Centro das três marcações totalmente transparente.
-- Pares de portas: 104 × 112, mesmos suportes e ponto de encaixe.
-- Prévia conferida visualmente em tamanho real: três esteiras convergentes,
-  marcações ciano, caixa central, personagem pequeno de costas e área superior
-  livre para a interface. A imagem é uma recriação, não um recorte do print.
+```
+python montar_pacote.py
+python montar_previa.py
+```

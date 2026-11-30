@@ -1,45 +1,26 @@
-﻿# Artes em uso — Fábrica 404 v2
+﻿# Fábrica 404 v2: esteira e produtos
 
-Os 17 PNGs originais desta pasta são os sprites finais do pacote
-`output/Fabrica_404_Sprites_Referencia_v2.zip`, gerados a partir da referência
-visual do usuário. Estão na escala nativa da demonstração de 800 × 600.
+Esteira e produtos usados na tela de jogo. Foram geradas com auxílio de
+inteligência artificial e ajustadas para o jogo (veja
+[../../README.md](../../README.md)).
 
-`src/desenho.py` usa esta pasta. `layout.json` registra a composição original.
-`README-pacote.md` contém dimensões e instruções do pacote completo; os arquivos
-auxiliares mencionados nele estão em `output/fabrica404-sprites-v2/`.
+## Arquivos
 
-Esteiras, portas, marcações e inspetor usam tamanho nativo, sem suavização.
-Produtos são escolhidos pelo catálogo único `SPRITES_PRODUTOS` em `src/config.py`.
-Caixa, Garrafa, Lata e Peça mecânica usam as artes já disponíveis. A peça passou
-a participar do sorteio, junto com Bobina e Bateria (três tipos adicionais).
-Pacote e Frasco agora têm desenhos próprios, sem reutilizar Caixa e Garrafa.
+- `esteira_central.png`: esteira onde os produtos se movem.
+- `produto_*.png`: um sprite por tipo de produto: `bateria`, `bobina`, `caixa`,
+  `frasco`, `garrafa`, `lata`, `pacote` e `peca_mecanica`.
+- `prompts-produtos.json`: prompts dos produtos `bateria`, `bobina`, `frasco` e
+  `pacote`.
 
-## Quatro novos PNGs
+## Origem
 
-| Produto | Arquivo | Tamanho nativo | Silhueta |
-|---|---|---|---|
-| Pacote | `produto_pacote.png` | 46 × 34 | envelope de papel selado |
-| Frasco | `produto_frasco.png` | 38 × 33 | pote baixo de vidro âmbar com tampa larga |
-| Bobina | `produto_bobina.png` | 44 × 36 | carretel horizontal com fio de cobre |
-| Bateria | `produto_bateria.png` | 28 × 42 | corpo retangular com dois terminais |
+Os produtos `bateria`, `bobina`, `frasco` e `pacote` foram gerados a partir de
+`prompts-produtos.json`. A esteira e os produtos `caixa`, `garrafa`, `lata` e
+`peca_mecanica` vieram da oficina `output/fabrica404-sprites-v2/`, que guarda os
+prompts (`prompts.json`), o registro da geração (`geracao.json`), as imagens
+originais e o script que recorta e monta os sprites.
 
-Gerados com a ferramenta integrada `image_gen`. Os prompts completos estão em
-`prompts-produtos.json`. Foi solicitado um objeto isolado, pixel art de baixa
-resolução, contorno azul-marinho, fundo transparente, iluminação superior
-esquerda e condição neutra, sem danos, defeitos, texto ou logotipos. As margens
-transparentes foram recortadas e as imagens reduzidas por vizinho mais próximo,
-preservando o alfa. Nenhuma arte original foi substituída.
+## Como o jogo usa
 
-O jogo encaixa cada arte no retângulo de transporte (até 46 × 42), conservando
-proporção, nitidez e âncora inferior. O retângulo lógico, os prazos e as regras
-não variam por tipo. Arquivo ausente ou ilegível usa um ícone informativo neutro;
-esse ícone não é sinal de defeito. Defeitos e recomendações continuam sorteados
-separadamente do nome e aparecem no painel.
-
-Portas: a chave opcional `estado['portas']` aceita três strings, `aberta` ou
-`fechada`, na ordem esquerda/central/direita. Sem a chave, ficam abertas.
-O desenho não decide quando fechar. Cada par possui o mesmo canvas e encaixe.
-
-Para visualizar: `python -m src.previa`. Espaço alterna produtos, portas,
-feedback e finais. `main.py` executa a partida integrada; a prévia legada usa
-dados fictícios e não substitui a validação manual dos modos atuais.
+`src/desenho.py` carrega a esteira e os produtos desta pasta. O fundo, a zona
+de inspeção, a porta e o inspetor ficam em `../fabrica404/`.

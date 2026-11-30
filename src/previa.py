@@ -10,34 +10,47 @@ from pathlib import Path
 
 
 def exemplos():
-    from src.config import ZONA_Y, ZONA_ALTURA, ALTURA_PRODUTO, Y_PARADA_PRODUTO
+    from src.config import (ZONA_Y, ZONA_ALTURA, ALTURA_PRODUTO, Y_PARADA_PRODUTO,
+                            TEMPO_DECISAO, DURACAO_MENSAGEM_RESULTADO)
+    from src.funcoes import criar_estado, _criar_produto_ativo
     produto = dict(nome="Caixa", faixa=1,
                    defeitos=["embalagem_danificada", "etiqueta_incompleta", "codigo_ilegivel"],
                    recomendacao_ia="aprovar")
-    estado = dict(fase="jogando", produtos=[produto.copy() for _ in range(10)],
-                  indice=5, pos_produto=Y_PARADA_PRODUTO,
-                  faixa_inspetor=1, pontos=40, erros=1,
-                  ia_errou=3, ia_corrigida=2, resultado=None, frames_feedback=0,
-                  desfecho=None, recorde=80,
-                  controles="PRÉVIA · Espaço: alternar | Esc: sair")
-    yield "inspecao", estado.copy()
+    # Parte do estado real do jogo: assim, chaves novas não deixam a prévia incompleta.
+    base = criar_estado(80)
+    base.update(produtos=[produto.copy() for _ in range(10)], indice=5,
+                produtos_concluidos=5, faixa_inspetor=1, pontos=40, erros=1,
+                ia_errou=3, ia_corrigida=2,
+                controles="PRÉVIA · Espaço: alternar | Esc: sair")
+
+    def cena(nome="Caixa", y=Y_PARADA_PRODUTO, recomendacao="aprovar", **campos):
+        """Um produto ativo na esteira 1, com dados fictícios."""
+        ativo = _criar_produto_ativo(
+            dict(produto, nome=nome, recomendacao_ia=recomendacao), 5, TEMPO_DECISAO)
+        ativo["pos_y"] = y
+        ativo["chegou"] = True
+        return dict(base, produtos_ativos=[ativo], **campos)
+
+    yield "inspecao", cena()
     for nome in ("Garrafa", "Lata", "Pacote", "Frasco"):
-        yield nome, dict(estado, produtos=[dict(produto, nome=nome) for _ in range(10)])
-    yield "antes_inspecao", dict(estado, pos_produto=ZONA_Y-ALTURA_PRODUTO)
-    yield "apos_inspecao", dict(estado, pos_produto=ZONA_Y+ZONA_ALTURA)
-    for nome, decisao, jogador, ia in [("correcao", "rejeitar", True, False),
-                                      ("erro", "aprovar", False, False),
-                                      ("ia_acertou", "rejeitar", True, True),
-                                      ("tempo", None, False, False)]:
-        exemplo = dict(estado, fase="feedback", resultado=dict(
-            decisao=decisao, resposta_correta="rejeitar", jogador_acertou=jogador,
-            ia_acertou=ia, ia_corrigida=jogador and not ia))
-        if ia:
-            exemplo["produtos"] = [dict(produto, recomendacao_ia="rejeitar") for _ in range(10)]
-        yield nome, exemplo
-    yield "vitoria", dict(estado, fase="fim", desfecho="vitoria", indice=9,
+        yield nome, cena(nome)
+    yield "antes_inspecao", cena(y=ZONA_Y-ALTURA_PRODUTO)
+    yield "apos_inspecao", cena(y=ZONA_Y+ZONA_ALTURA)
+    for nome, mensagem, decisao, jogador, ia in [
+            ("correcao", "Inspeção correta", "rejeitar", True, False),
+            ("erro", "Inspeção incorreta", "aprovar", False, False),
+            ("ia_acertou", "Inspeção correta", "rejeitar", True, True),
+            ("tempo", "Tempo esgotado: produto não inspecionado", None, False, False)]:
+        yield nome, cena(
+            recomendacao="rejeitar" if ia else "aprovar",
+            resultado=dict(decisao=decisao, resposta_correta="rejeitar",
+                           jogador_acertou=jogador, ia_acertou=ia,
+                           ia_corrigida=jogador and not ia),
+            feedback_mensagem=mensagem,
+            feedback_temporizador=DURACAO_MENSAGEM_RESULTADO)
+    yield "vitoria", cena(fase="fim", desfecho="vitoria", indice=9,
                           pontos=80, erros=2, ia_errou=4, ia_corrigida=3)
-    yield "derrota", dict(estado, fase="fim", desfecho="derrota", erros=3)
+    yield "derrota", cena(fase="fim", desfecho="derrota", erros=3)
 
 
 def tamanho_janela(valor):

@@ -4,3 +4,5 @@
 .venv/
 data/inspetores.json
 data/.inspetores-*.tmp
+output/*
+!output/fabrica404-sprites-v2/

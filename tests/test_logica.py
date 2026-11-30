@@ -191,36 +191,12 @@ def test_texto_feedback_informa_ia_defeitos_e_tempo():
     assert linhas[1] == "A IA errou."
     assert "Código ilegível" in linhas[2]
 
-def test_prazo_chegada_esgota():
-    estado = f.criar_estado(0)
-    assert not f.contar_prazo_chegada(estado, False, 1.5)
-    assert f.contar_prazo_chegada(estado, False, 0.5)
 
-
-def test_prazo_chegada_para_ao_chegar():
-    estado = f.criar_estado(0)
-    assert not f.contar_prazo_chegada(estado, True, 1.0)
-    assert estado["chegou"]
-    assert not f.contar_prazo_chegada(estado, False, 10)
-
-
-def test_prazo_chegada_reinicia_no_proximo_produto():
-    estado = f.criar_estado(0)
-    estado.update(chegou=True, tempo_chegada=0.3)
-    f.avancar_produto(estado)
-    assert estado["chegou"] is False
-    assert estado["tempo_chegada"] == 2.0
-
-def test_prazo_decisao_esgota():
-    from src.config import TEMPO_DECISAO
-    estado = f.criar_estado(0)
-    assert not f.contar_prazo_decisao(estado, TEMPO_DECISAO - 0.5)
-    assert f.contar_prazo_decisao(estado, 0.5)
-
-
-def test_prazo_decisao_reinicia_no_proximo_produto():
-    from src.config import TEMPO_DECISAO
-    estado = f.criar_estado(0)
-    estado["tempo_decisao"] = 0.3
-    f.avancar_produto(estado)
-    assert estado["tempo_decisao"] == TEMPO_DECISAO
+def test_iniciar_modo_fases_e_infinito():
+    from src.config import MODO_FASES, MODO_INFINITO
+    for modo in (MODO_FASES, MODO_INFINITO):
+        estado = f.criar_estado(0)
+        f.iniciar_modo(estado, modo)
+        assert estado["modo"] == modo
+        assert len(estado["produtos_ativos"]) == 1
+        assert estado["pontos"] == estado["erros"] == 0

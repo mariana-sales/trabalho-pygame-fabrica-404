@@ -7,9 +7,10 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 import pytest
 from src import jogo, desenho, funcoes
-from src.config import (FAIXAS_X, Y_INICIO_ESTEIRA, Y_PARADA_PRODUTO,
-                        DURACAO_FEEDBACK, Y_PASSAGEM_PORTA)
+from src.config import (FAIXAS_X, Y_PARADA_PRODUTO,
+DURACAO_MENSAGEM_RESULTADO, Y_PASSAGEM_PORTA, FASE_CONCLUIDA)
 from src.dados import carregar_recorde
+from src.transporte import rect_produto_ativo
 
 
 @pytest.fixture
@@ -25,15 +26,21 @@ def eventos(monkeypatch):
 def test_primeira_colisao_permite_decisao_com_porta_ja_fechada(faixa, tmp_path):
     estado = funcoes.criar_estado(0)
     estado["produtos"][0]["faixa"] = estado["faixa_inspetor"] = faixa
+    funcoes.iniciar_fluxo_produtos(estado)  
+    ativo = estado["produtos_ativos"][0]
     zona = jogo.criar_zona()
-    while not jogo.rect_do_produto(estado).colliderect(zona):
+    while not rect_produto_ativo(ativo).colliderect(zona):
         jogo.atualizar(estado, tmp_path / "recorde.txt", zona)
-    assert estado["pos_produto"] < Y_PARADA_PRODUTO  # Colisão, não só parada.
-    rect = jogo.rect_do_produto(estado)
+    assert ativo["pos_y"] < Y_PARADA_PRODUTO  
+    rect = rect_produto_ativo(ativo)
     assert rect.top >= Y_PASSAGEM_PORTA
+    portas = desenho.estados_portas_inspecao([(ativo["produto"], rect)], None, zona)
+    assert portas[faixa] == "fechada"  
     jogo.tentar_decidir(estado, "aprovar", zona)
-    assert estado["fase"] == "feedback"
-    assert desenho.estados_portas_inspecao(estado["produtos"][0], rect, zona)[faixa] == "fechada"
+    assert estado["resultado"]["decisao"] == "aprovar"  
+    assert ativo not in estado["produtos_ativos"]  
+    assert estado["fase"] == "jogando"  
+    assert estado["feedback_mensagem"]
 
 
 def test_zona_preserva_largura_das_tres_marcacoes():
@@ -45,22 +52,24 @@ def test_zona_preserva_largura_das_tres_marcacoes():
 
 
 @pytest.mark.parametrize("fps", [30, 60, 144])
-def test_feedback_regressivo_dura_dois_segundos(fps, tmp_path):
+def test_mensagem_de_resultado_dura_o_tempo_configurado(fps, tmp_path):
     estado = funcoes.criar_estado(0)
-    estado["pos_produto"] = Y_PARADA_PRODUTO
     estado["faixa_inspetor"] = estado["produtos"][0]["faixa"]
+    funcoes.iniciar_fluxo_produtos(estado)
+    estado["produtos_ativos"][0]["pos_y"] = Y_PARADA_PRODUTO
     zona = jogo.criar_zona()
     jogo.tentar_decidir(estado, "aprovar", zona)
-    assert estado["frames_feedback"] == DURACAO_FEEDBACK
-    for _ in range(2 * fps - 1):
+    assert estado["feedback_temporizador"] == DURACAO_MENSAGEM_RESULTADO
+    assert estado["feedback_mensagem"]
+    ainda_visivel = int(0.95 * DURACAO_MENSAGEM_RESULTADO * fps)
+    total = int(1.05 * DURACAO_MENSAGEM_RESULTADO * fps) + 1
+    for quadro in range(1, total + 1):
         jogo.atualizar(estado, tmp_path / "recorde.txt", zona, 1/fps)
-    assert estado["fase"] == "feedback"
-    jogo.atualizar(estado, tmp_path / "recorde.txt", zona, 1/fps)
-    assert estado["fase"] == "jogando"
-    assert estado["indice"] == 1
-    assert estado["pos_produto"] == Y_INICIO_ESTEIRA
-    assert estado["resultado"] is None
-    assert estado["frames_feedback"] == 0
+        if quadro <= ainda_visivel:
+            assert estado["feedback_mensagem"]
+    assert estado["feedback_mensagem"] is None
+    assert estado["feedback_temporizador"] == 0
+    assert estado["fase"] == "jogando"  
 
 
 @pytest.mark.parametrize("fase", ["feedback", "fim"])
@@ -102,24 +111,29 @@ def test_fecha_em_qualquer_fase(tipo, campos, eventos):
 def test_derrota_no_decimo_e_recorde_persistente(tmp_path, monkeypatch):
     caminho = tmp_path / "nova_pasta" / "recorde.txt"
     estado = funcoes.criar_estado(0)
-    estado.update(indice=9, pontos=70, erros=2, pos_produto=Y_PARADA_PRODUTO)
-    produto = estado["produtos"][9]
+    estado.update(pontos=70, erros=2, produtos_concluidos=9, proximo_produto=9)
+    funcoes.liberar_proximo_produto(estado)
+    ativo = estado["produtos_ativos"][0]
+    ativo["pos_y"] = Y_PARADA_PRODUTO
+    produto = ativo["produto"]
     estado["faixa_inspetor"] = produto["faixa"]
     errada = "aprovar" if produto["defeitos"] else "rejeitar"
-    jogo.tentar_decidir(estado, errada, jogo.criar_zona())
-    assert not caminho.exists()  # Persistência apenas ao encerrar a partida.
-    jogo.atualizar(estado, caminho, jogo.criar_zona(), 2)
+    zona = jogo.criar_zona()
+    jogo.tentar_decidir(estado, errada, zona)
+    assert estado["fase"] == "fim"  
+    assert not caminho.exists()  
+    jogo.atualizar(estado, caminho, zona, 2)
     assert estado["desfecho"] == "derrota"
-    assert estado["indice"] == 9
+    assert estado["produtos_concluidos"] == 10
     assert estado["recorde"] == carregar_recorde(caminho) == 70
-    # Nova sessão, pontuação inferior: manter arquivo e valor anteriores.
     estado = funcoes.criar_estado(carregar_recorde(caminho))
-    estado.update(fase="feedback", indice=9, pontos=60, erros=2, frames_feedback=1)
+    estado.update(pontos=60, erros=2, produtos_concluidos=10,
+                  proximo_produto=len(estado["produtos"]), produtos_ativos=[])
     monkeypatch.setattr(jogo, "salvar_recorde", lambda *args: pytest.fail("Não deve regravar recorde menor"))
-    jogo.atualizar(estado, caminho, jogo.criar_zona())
-    assert estado["desfecho"] == "vitoria"
+    jogo.atualizar(estado, caminho, zona)
+    assert estado["fase"] == FASE_CONCLUIDA  
+    assert estado["desfecho"] is None
     assert estado["recorde"] == carregar_recorde(caminho) == 70
-
 
 def test_feedback_das_regras_cabe_no_painel(eventos):
     fontes = desenho.criar_fontes()
@@ -133,53 +147,60 @@ def test_feedback_das_regras_cabe_no_painel(eventos):
             assert fonte.size(linha)[0] <= 744
 
 
-def test_loop_real_vitoria_enter_derrota_e_recorde(tmp_path, monkeypatch):
-    """Percorre executar_jogo com eventos reais de tecla e tempo acelerado."""
+def test_loop_real_fase_concluida_enter_derrota_e_recorde(tmp_path, monkeypatch):
+    """Percorre executar_jogo (menu, fase concluída, nova partida, derrota) com teclas reais."""
     caminho = tmp_path / "sessao" / "recorde.txt"
     monkeypatch.setattr(jogo, "CAMINHO_RECORDE", str(caminho))
+    monkeypatch.setattr(jogo, "CAMINHO_PERFIL", str(tmp_path / "sessao" / "inspetores.json"))
     quadros = []
-    finais = []
+    fases_vistas = []
     desenhar = jogo.desenhar_jogo
 
     class Relogio:
         def tick(self, fps):
-            return 1000
+            return 100  # Cada quadro simula 0,1 s.
 
     monkeypatch.setattr(jogo.pygame.time, "Clock", Relogio)
 
     def observar(tela, fontes, estado, zona, rect):
         quadros.append(copy.deepcopy(estado))
-        if estado["fase"] == "fim":
-            finais.append(estado["desfecho"])
+        if not fases_vistas or fases_vistas[-1] != estado["fase"]:
+            fases_vistas.append(estado["fase"])
         desenhar(tela, fontes, estado, zona, rect)
 
     def teclado():
-        assert len(quadros) < 200, "O loop não alcançou o fim esperado"
+        assert len(quadros) < 5000, "O loop não alcançou o fim esperado"
         if not quadros:
             return []
         estado = quadros[-1]
+        concluidas = fases_vistas.count(FASE_CONCLUIDA)
+        if estado["fase"] == "menu":
+            return [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1)]  
+        if estado["fase"] == FASE_CONCLUIDA:
+            if "fim" in fases_vistas:
+                return []
+            return [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN)]  # Próxima fase.
         if estado["fase"] == "fim":
-            if len(finais) == 2:
-                return [pygame.event.Event(pygame.QUIT)]
-            tecla = pygame.K_RETURN
-        elif estado["fase"] == "feedback":
-            return []
-        else:
-            produto = estado["produtos"][estado["indice"]]
+            return [pygame.event.Event(pygame.QUIT)]
+        for ativo in estado["produtos_ativos"]:
+            produto = ativo["produto"]
             diferenca = produto["faixa"] - estado["faixa_inspetor"]
             if diferenca:
                 tecla = pygame.K_RIGHT if diferenca > 0 else pygame.K_LEFT
             else:
                 decisao = funcoes.resposta_correta(produto)
-                if finais:  # Segunda partida: três erros deliberados.
+                if concluidas:  
                     decisao = "rejeitar" if decisao == "aprovar" else "aprovar"
                 tecla = pygame.K_a if decisao == "aprovar" else pygame.K_r
-        return [pygame.event.Event(pygame.KEYDOWN, key=tecla)]
+            return [pygame.event.Event(pygame.KEYDOWN, key=tecla)]
+        return []
 
     monkeypatch.setattr(jogo, "desenhar_jogo", observar)
     monkeypatch.setattr(jogo.pygame.event, "get", teclado)
     jogo.executar_jogo()
-    assert finais == ["vitoria", "derrota"]
-    assert carregar_recorde(caminho) == 100
+    assert fases_vistas == ["menu", "jogando", FASE_CONCLUIDA, "jogando", "fim"]
+    assert quadros[-1]["desfecho"] == "derrota"
+    assert quadros[-1]["fase_numero"] == 2
+    assert carregar_recorde(caminho) == 100  
     assert quadros[-1]["recorde"] == 100
     assert "Enter" in quadros[-1]["controles"]

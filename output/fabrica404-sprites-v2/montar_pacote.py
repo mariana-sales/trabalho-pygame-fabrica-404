@@ -1,7 +1,6 @@
 """Empacota as artes geradas e monta a cena usando somente os PNGs separados."""
 from pathlib import Path
 import json
-import zipfile
 import pygame
 
 ROOT = Path(__file__).resolve().parent
@@ -106,47 +105,3 @@ for p in sorted(OUT.glob('*.png')):
     if p.stem.startswith('zona_'):
         assert im.get_at((w//2,h//2)).a == 0, p.name
     rows.append(f'| `{p.name}` | {w} × {h} |')
-
-text = '''# Fábrica 404 — sprites refeitos, versão 2
-
-Pacote de 17 sprites PNG RGBA separados, gerados com a ferramenta de imagem
-integrada a partir da referência visual fornecida. Perspectiva frontal levemente
-elevada; esteiras convergentes; grafite/aço/ciano; inspetor de costas.
-
-## Dimensões dos arquivos prontos para o jogo
-
-| Arquivo em `sprites/` | Dimensões em pixels |
-|---|---|
-''' + '\n'.join(rows) + '''
-
-## Prévia e encaixe
-
-- `preview/cena_800x600.png`: composição de 800 × 600 feita com os PNGs de
-  `sprites/`, fundo azul-marinho, sem interface; área superior livre.
-- `preview/todos_os_sprites.png`: prancha técnica de 800 × 600 para inspeção.
-- `layout.json`: posições exatas e ordem das camadas da prévia.
-- Cada par de portas usa canvas de 104 × 112 e o mesmo ponto de encaixe:
-  centro inferior. A moldura aberta é compartilhada nos dois estados; apenas
-  as folhas do vão mudam. Não recorte os estados separadamente.
-- As zonas são camadas independentes com centro transparente. Posicione sobre
-  a superfície da esteira, antes dos produtos; nunca sobre os roletes.
-- O inspetor mede menos de 100 pixels de altura na prévia.
-
-## Nitidez, transparência e origem
-
-Os arquivos de `sprites/` já estão na escala da prévia. Use `convert_alpha()`
-no Pygame. Para ampliar, use `pygame.transform.scale` em múltiplos inteiros;
-não use `smoothscale`. Não use cor-chave: os PNGs possuem alfa real.
-As margens foram recortadas e os sprites redimensionados por vizinho mais
-próximo. O canal alfa das artes geradas foi preservado.
-
-`originais/` contém as 17 gerações selecionadas em sua resolução de origem.
-`geracao.json` registra os prompts usados com a ferramenta integrada (sem API
-externa). `montar_pacote.py` reproduz a preparação e a prévia com Pygame.
-Os sprites não contêm texto, pontuação ou painéis. A caixa usa somente fita,
-a lata é lisa, a garrafa não tem rótulo e a peça mecânica não tem inscrições.
-
-Para refazer a montagem: `python montar_pacote.py` (requer pygame).
-'''
-(ROOT / 'README.md').write_text(text, encoding='utf-8')
-print('17 sprites exportados; alfa e centros das zonas conferidos.')

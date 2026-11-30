@@ -11,7 +11,6 @@ CINZA = (212,212,212)
 
 CAMINHO_RECORDE = "data/recorde.txt"
 CAMINHO_PERFIL = "data/inspetores.json"
-CAMINHO_SPRITES = "assets/imagens/spritesheet.bmp"
 
 
 # --- Regras ---  (Mariana)

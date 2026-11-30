@@ -13,7 +13,7 @@ from src.config import (FAIXAS_X, Y_INSPETOR, ZONA_Y, ZONA_ALTURA,
                         LARGURA_TELA, ALTURA_TELA, LARGURA_PRODUTO, ALTURA_PRODUTO,
                         Y_INICIO_ESTEIRA, Y_FIM_ESTEIRA, Y_PASSAGEM_PORTA)
 from src.previa import exemplos
-
+from src.transporte import rect_produto_ativo
 
 @pytest.fixture
 def superficie():
@@ -67,6 +67,7 @@ def test_cenario_sem_artes(superficie, monkeypatch, tmp_path):
     tela, _ = superficie
     monkeypatch.setattr(desenho, "ARTES", tmp_path)
     desenho._arte.cache_clear()
+    desenho._inspetor_pronto.cache_clear()
     desenho._zona_em_perspectiva.cache_clear()
     try:
         desenho.desenhar_cenario(tela, pygame.Rect(0, ZONA_Y, LARGURA_TELA, ZONA_ALTURA))
@@ -74,6 +75,7 @@ def test_cenario_sem_artes(superficie, monkeypatch, tmp_path):
         assert tela.get_at((FAIXAS_X[1], Y_INSPETOR - 48))[:3] == desenho.AMARELO
     finally:
         desenho._arte.cache_clear()
+        desenho._inspetor_pronto.cache_clear()
         desenho._zona_em_perspectiva.cache_clear()
 
 
@@ -95,11 +97,12 @@ def test_produto_na_inspecao_fica_inteiro_visivel(superficie, faixa):
     tela, fontes = superficie
     _, estado = next(exemplos())
     estado["faixa_inspetor"] = faixa
-    produto = estado["produtos"][estado["indice"]]
+    ativo = estado["produtos_ativos"][0]
+    produto = ativo["produto"]
     produto["faixa"] = faixa
-    rect = rect_inspecao(faixa)
+    rect = rect_produto_ativo(ativo)
     zona = pygame.Rect(0, ZONA_Y, LARGURA_TELA, ZONA_ALTURA)
-    desenho.desenhar_jogo(tela, fontes, estado, zona, rect, tempo_ms=0)
+    desenho.desenhar_jogo(tela, fontes, estado, zona, None, tempo_ms=0)
     isolado = pygame.Surface((LARGURA_TELA, ALTURA_TELA), pygame.SRCALPHA)
     desenho.desenhar_produto(isolado, rect, produto)
     for y in range(rect.top, rect.bottom):
@@ -140,23 +143,23 @@ def test_renderizacao_usa_ocupacao_mesmo_no_feedback(superficie, monkeypatch):
     _, estado = next(exemplos())
     estado["portas"] = ("aberta",) * 3  # Valor antigo não deve manter a zona ocupada aberta.
     zona = pygame.Rect(0, ZONA_Y, LARGURA_TELA, ZONA_ALTURA)
-    rect = rect_inspecao()
     chamadas = []
     monkeypatch.setattr(desenho, "desenhar_portas", lambda tela, portas: chamadas.append(portas))
     for fase in ("jogando", "feedback"):
         estado["fase"] = fase
-        desenho.desenhar_jogo(tela, fontes, estado, zona, rect)
+        desenho.desenhar_jogo(tela, fontes, estado, zona, None)
         assert chamadas[-1] == ("aberta", "fechada", "aberta")
+    estado["produtos_ativos"] = []  # Sem produto ativo, todas as portas abertas.
     desenho.desenhar_jogo(tela, fontes, estado, zona, None)
     assert chamadas[-1] == ("aberta",) * 3
 
 
 @pytest.mark.parametrize("faixa", range(3))
-def test_destaque_acompanha_produto_independente_do_inspetor(superficie, monkeypatch, faixa):
+def test_destaque_acompanha_a_faixa_do_inspetor(superficie, monkeypatch, faixa):
     tela, fontes = superficie
     _, estado = next(exemplos())
-    estado["produtos"][estado["indice"]]["faixa"] = faixa
-    estado["faixa_inspetor"] = (faixa+1) % len(FAIXAS_X)
+    estado["produtos_ativos"][0]["produto"]["faixa"] = (faixa+1) % len(FAIXAS_X)
+    estado["faixa_inspetor"] = faixa
     zona = pygame.Rect(0, ZONA_Y, LARGURA_TELA, ZONA_ALTURA)
     chamadas = []
     desenhar = desenho.desenhar_esteiras
@@ -166,25 +169,23 @@ def test_destaque_acompanha_produto_independente_do_inspetor(superficie, monkeyp
         return desenhar(tela, faixa_ativa, tempo_ms, em_movimento)
 
     monkeypatch.setattr(desenho, "desenhar_esteiras", observar)
-    desenho.desenhar_jogo(tela, fontes, estado, zona, rect_inspecao(faixa), tempo_ms=0)
-    assert chamadas[-1] == faixa
     desenho.desenhar_jogo(tela, fontes, estado, zona, None, tempo_ms=0)
-    assert chamadas[-1] is None
+    assert chamadas[-1] == faixa
 
 
 @pytest.mark.parametrize("faixa", range(3))
 def test_luzes_das_portas_indicam_ocupacao_e_liberacao(superficie, faixa):
     tela, fontes = superficie
     _, estado = next(exemplos())
-    estado["produtos"][estado["indice"]]["faixa"] = faixa
+    ativo = estado["produtos_ativos"][0]
+    ativo["produto"]["faixa"] = faixa
     zona = pygame.Rect(0, ZONA_Y, LARGURA_TELA, ZONA_ALTURA)
-    rect = rect_inspecao(faixa)
-    desenho.desenhar_jogo(tela, fontes, estado, zona, rect, tempo_ms=0)
+    desenho.desenhar_jogo(tela, fontes, estado, zona, None, tempo_ms=0)
     for outra, x in enumerate(PORTAS_X):
         esperado = desenho.AMARELO if outra == faixa else desenho.CIANO
         assert tela.get_at((x, Y_BASE_PORTAS-112))[:3] == esperado
-    rect.top = zona.bottom
-    desenho.desenhar_jogo(tela, fontes, estado, zona, rect, tempo_ms=0)
+    ativo["pos_y"] = zona.bottom  
+    desenho.desenhar_jogo(tela, fontes, estado, zona, None, tempo_ms=0)
     for x in PORTAS_X:
         assert tela.get_at((x, Y_BASE_PORTAS-112))[:3] == desenho.CIANO
 
